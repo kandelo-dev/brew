@@ -20,6 +20,13 @@ RSpec.describe GitHubPackages do
     end
   end
 
+  describe ".root_url" do
+    it "keeps the homebrew- prefix so the package name matches the repository" do
+      expect(described_class.root_url("Kandelo-Dev", "homebrew-tap-core"))
+        .to eq("https://ghcr.io/v2/kandelo-dev/homebrew-tap-core")
+    end
+  end
+
   describe "platform labels" do
     it "maps Kandelo wasm32 bottles to an OCI platform", :aggregate_failures do
       expect(GitHubPackages::TAB_ARCH_TO_PLATFORM_ARCHITECTURE.fetch("wasm32")).to eq("wasm32")
@@ -351,7 +358,7 @@ RSpec.describe GitHubPackages do
         )
       end
 
-      def image_uri = "docker://ghcr.io/homebrew/core/testball:1.0"
+      def image_uri = "docker://ghcr.io/homebrew/homebrew-core/testball:1.0"
 
       it "skips an image that cannot be inspected when only warning about errors", :aggregate_failures do
         args = ["inspect", "--raw", image_uri, "--creds=brewtest:ghp_test"]
@@ -700,7 +707,7 @@ RSpec.describe GitHubPackages do
       end
 
       it "publishes the new manifests by digest before replacing the image index" do
-        image = "docker://ghcr.io/homebrew/core/gmp"
+        image = "docker://ghcr.io/homebrew/homebrew-core/gmp"
         new_manifest = /--multi-arch=all \S+ oci:gmp--6\.3\.0-1:@1 #{image}@sha256:\h{64} /
         image_index = /--multi-arch=index-only \S+ oci:gmp--6\.3\.0-1:@0 #{image}:6\.3\.0-1 /
 
