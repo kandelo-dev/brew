@@ -84,6 +84,7 @@ class GitHubPackages
   TAB_ARCH_TO_PLATFORM_ARCHITECTURE = T.let(
     {
       "arm64"  => "arm64",
+      "wasm32" => "wasm32",
       "x86_64" => "amd64",
     }.freeze,
     T::Hash[String, String],
@@ -92,6 +93,7 @@ class GitHubPackages
   # Translate Homebrew built_on.os to OCI platform.os
   BUILT_ON_OS_TO_PLATFORM_OS = T.let(
     {
+      "Kandelo"   => "kandelo",
       "Linux"     => "linux",
       "Macintosh" => "darwin",
     }.freeze,
