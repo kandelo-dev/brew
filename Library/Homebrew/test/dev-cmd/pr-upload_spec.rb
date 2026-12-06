@@ -404,7 +404,7 @@ RSpec.describe Homebrew::DevCmd::PrUpload do
       it "accepts the URLs" do
         second_json = directory/"second.bottle.json"
         first_json.write(JSON.generate(bottles))
-        bottles.fetch(current.name).fetch("bottle")["root_url"] = "https://ghcr.io/v2/Homebrew/homebrew-core"
+        bottles.fetch(current.name).fetch("bottle")["root_url"] = "https://ghcr.io/v2/Homebrew/core"
         second_json.write(JSON.generate(bottles))
 
         expect { command.merge_bottle_metadata([first_json.to_s, second_json.to_s]) }.not_to raise_error
