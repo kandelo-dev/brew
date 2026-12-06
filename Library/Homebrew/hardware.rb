@@ -15,10 +15,12 @@ module Hardware
     PPC_ARCHS         = T.let((PPC_32BIT_ARCHS + PPC_64BIT_ARCHS).freeze, T::Array[Symbol])
     ARM_64BIT_ARCHS   = [:arm64, :aarch64].freeze
     ARM_ARCHS         = ARM_64BIT_ARCHS
+    WASM_32BIT_ARCHS  = [:wasm32].freeze
     ALL_ARCHS = T.let([
       *INTEL_ARCHS,
       *PPC_ARCHS,
       *ARM_ARCHS,
+      *WASM_32BIT_ARCHS,
     ].freeze, T::Array[Symbol])
 
     INTEL_64BIT_OLDEST_CPU = :core2
@@ -55,6 +57,8 @@ module Hardware
           :i386
         elsif ppc32?
           :ppc32
+        elsif type == :wasm
+          :wasm32
         else
           :dunno
         end
@@ -93,6 +97,7 @@ module Hardware
         when /x86_64/, /i\d86/ then :intel
         when /arm/, /aarch64/ then :arm
         when /ppc|powerpc/ then :ppc
+        when /wasm/ then :wasm
         else :dunno
         end
       end
@@ -114,7 +119,7 @@ module Hardware
       def bits
         @bits ||= case RUBY_PLATFORM
         when /x86_64/, /ppc64|powerpc64/, /aarch64|arm64/ then 64
-        when /i\d86/, /ppc/, /arm/ then 32
+        when /i\d86/, /ppc/, /arm/, /wasm32/ then 32
         end
       end
 
