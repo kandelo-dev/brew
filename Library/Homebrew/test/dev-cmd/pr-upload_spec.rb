@@ -382,7 +382,7 @@ RSpec.describe Homebrew::DevCmd::PrUpload do
       first_json = directory/"first.bottle.json"
       second_json = directory/"second.bottle.json"
       first_json.write(JSON.generate(bottles))
-      bottles.fetch(current.name).fetch("bottle")["root_url"] = "https://ghcr.io/v2/Homebrew/homebrew-core"
+      bottles.fetch(current.name).fetch("bottle")["root_url"] = "https://ghcr.io/v2/Homebrew/core"
       second_json.write(JSON.generate(bottles))
       command = PrUploadForTesting.new([])
 
