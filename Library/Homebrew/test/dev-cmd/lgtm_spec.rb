@@ -269,6 +269,57 @@ default_remote: nil)
         lgtm.run
       end
     end
+
+    context "with --stop-hook" do
+      let(:args) { ["--stop-hook"] }
+      let(:result) { instance_double(SystemCommand::Result, success?: false, merged_output: "line 1\nline 2\n") }
+
+      before do
+        stub_const("#{described_class}::MAX_STOP_HOOK_REASON_LINES", 1)
+        allow(lgtm).to receive(:system_command)
+          .with(HOMEBREW_BREW_FILE, args: ["lgtm"], print_stderr: false)
+          .and_return(result)
+        allow($stdin).to receive_messages(tty?: false, read: "{}")
+      end
+
+      it "tells the agent to fix the failures at the end of the output" do
+        expect(lgtm).to receive(:puts).with(JSON.generate(
+                                              decision: "block",
+                                              reason:   "`brew lgtm` failed. Fix the failures and rerun it until " \
+                                                        "it passes before stopping.\n\nline 2\n",
+                                            ))
+
+        lgtm.run
+      end
+
+      it "only fails when Claude Code or Codex has already told the agent to continue" do
+        allow($stdin).to receive(:read).and_return('{"stop_hook_active":true}')
+
+        expect { lgtm.run }.to output("line 1\nline 2\n").to_stderr.and change(Homebrew, :failed?).to(true)
+      end
+
+      it "only fails when Cursor has already told the agent to continue" do
+        allow($stdin).to receive(:read).and_return('{"loop_count":1}')
+
+        expect { lgtm.run }.to output("line 1\nline 2\n").to_stderr.and change(Homebrew, :failed?).to(true)
+      end
+
+      it "does not wait for hook input from a terminal" do
+        allow($stdin).to receive(:tty?).and_return(true)
+        expect($stdin).not_to receive(:read)
+
+        lgtm.run
+      end
+
+      it "passes `--online` on to the checks" do
+        online_lgtm = described_class.new(["--stop-hook", "--online"])
+        expect(online_lgtm).to receive(:system_command)
+          .with(HOMEBREW_BREW_FILE, args: ["lgtm", "--online"], print_stderr: false)
+          .and_return(instance_double(SystemCommand::Result, success?: true))
+
+        online_lgtm.run
+      end
+    end
   end
 
   describe "cache fallback" do

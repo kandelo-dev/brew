@@ -3605,7 +3605,7 @@ Enter the interactive Homebrew Ruby shell.
 
 : Show several examples.
 
-### `lgtm` \[`--online`\]
+### `lgtm` \[`--online`\] \[`--stop-hook`\]
 
 Run `brew typecheck`, `brew style --changed` and the relevant `brew tests`,
 `brew audit` and `brew test` checks in one go.
@@ -3613,6 +3613,11 @@ Run `brew typecheck`, `brew style --changed` and the relevant `brew tests`,
 `--online`
 
 : Run additional, slower checks that require a network connection.
+
+`--stop-hook`
+
+: Run as the `Stop` hook of an AI agent such as Claude Code, Codex or Cursor:
+  when the checks fail, tell the agent once to fix them rather than stop.
 
 ### `linkage` \[*`options`*\] \[*`installed_formula`* ...\]
 

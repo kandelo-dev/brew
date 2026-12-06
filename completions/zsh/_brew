@@ -1858,6 +1858,7 @@ _brew_lgtm() {
     '--help[Show this message]' \
     '--online[Run additional, slower checks that require a network connection]' \
     '--quiet[Make some output more quiet]' \
+    '--stop-hook[Run as the `Stop` hook of an AI agent such as Claude Code, Codex or Cursor: when the checks fail, tell the agent once to fix them rather than stop]' \
     '--verbose[Make some output more verbose]'
 }
 

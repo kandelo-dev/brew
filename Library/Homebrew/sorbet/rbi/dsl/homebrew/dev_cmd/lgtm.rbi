@@ -13,4 +13,7 @@ end
 class Homebrew::DevCmd::Lgtm::Args < Homebrew::CLI::Args
   sig { returns(T::Boolean) }
   def online?; end
+
+  sig { returns(T::Boolean) }
+  def stop_hook?; end
 end

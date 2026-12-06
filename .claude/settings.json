@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "./bin/brew lgtm",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && ./bin/brew lgtm --stop-hook",
             "timeout": 360
           }
         ]

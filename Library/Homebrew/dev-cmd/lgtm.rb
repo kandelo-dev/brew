@@ -5,12 +5,16 @@ require "utils/brew_command"
 
 require "diagnostic"
 require "formula"
+require "json"
 require "tap"
 
 module Homebrew
   module DevCmd
     class Lgtm < AbstractCommand
       include SystemCommand::Mixin
+
+      # Enough to show an agent what failed without flooding its context.
+      MAX_STOP_HOOK_REASON_LINES = 100
 
       cmd_args do
         description <<~EOS
@@ -19,11 +23,38 @@ module Homebrew
         EOS
         switch "--online",
                description: "Run additional, slower checks that require a network connection."
+        switch "--stop-hook",
+               description: "Run as the `Stop` hook of an AI agent such as Claude Code, Codex or Cursor: " \
+                            "when the checks fail, tell the agent once to fix them rather than stop."
         named_args :none
       end
 
       sig { override.void }
       def run
+        if args.stop_hook?
+          result = system_command HOMEBREW_BREW_FILE,
+                                  args:         ["lgtm", *("--online" if args.online?)],
+                                  print_stderr: false
+          return if result.success?
+
+          # Agents pass the hook's JSON input on stdin; a terminal has none to wait for.
+          hook_input = JSON.parse(($stdin.read unless $stdin.tty?).presence || "{}")
+          # Only tell the agent once per turn so failures it cannot fix do not loop forever: Claude Code
+          # and Codex set `stop_hook_active` and Cursor `loop_count` once it has been told to continue.
+          if hook_input["stop_hook_active"] || hook_input["loop_count"].to_i.positive?
+            $stderr.print result.merged_output
+            Homebrew.failed = true
+          else
+            output_end = result.merged_output.lines.last(MAX_STOP_HOOK_REASON_LINES).join
+            puts JSON.generate(
+              decision: "block",
+              reason:   "`brew lgtm` failed. Fix the failures and rerun it until it passes before stopping.\n\n" \
+                        "#{output_end}",
+            )
+          end
+          return
+        end
+
         Utils::GemSetup.install_bundler_gems!(groups: Utils::GemSetup.valid_gem_groups - ["sorbet"])
 
         tap = Tap.from_path(Dir.pwd)

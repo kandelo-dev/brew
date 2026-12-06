@@ -2195,6 +2195,7 @@ _brew_lgtm() {
       --help
       --online
       --quiet
+      --stop-hook
       --verbose
       "
       return
