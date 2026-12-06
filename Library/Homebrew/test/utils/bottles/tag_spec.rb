@@ -43,6 +43,16 @@ RSpec.describe Utils::Bottles::Tag do
     expect { tag.to_macos_version }.to raise_error(MacOSVersion::Error)
   end
 
+  it "can parse Kandelo symbols" do
+    symbol = :wasm32_kandelo
+    tag = described_class.from_symbol(symbol)
+    expect(tag.system).to eq(:kandelo)
+    expect(tag.arch).to eq(:wasm32)
+    expect(tag.macos?).to be false
+    expect(tag.linux?).to be false
+    expect(tag.to_sym).to eq(symbol)
+  end
+
   describe ".from_arg" do
     it "parses an explicit tag argument" do
       expect(described_class.from_arg(:arm64_big_sur, os: :monterey, arch: :x86_64))
