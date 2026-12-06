@@ -1,0 +1,83 @@
+name: Follow upstream Homebrew
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: follow-upstream
+
+defaults:
+  run:
+    shell: bash -xeuo pipefail {0}
+
+jobs:
+  follow-upstream:
+    if: github.repository == 'kandelo-dev/brew'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: 1
+      HOMEBREW_NO_ANALYTICS: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          # Upstream commits change .github/workflows, which GITHUB_TOKEN can't push.
+          token: ${{ secrets.KANDELO_BREW_PUSH_TOKEN }}
+
+      - name: Keep upstream's own workflows disabled in this fork
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow list --all --json path,state \
+            --jq '.[] | select(.state == "active" and .path != ".github/workflows/follow-upstream.yml") | .path' |
+            while read -r path; do gh workflow disable "$(basename "${path}")"; done
+
+      - name: Rebase our patches onto upstream main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/Homebrew/brew.git
+          git fetch --no-tags upstream main '+refs/tags/*:refs/upstream-tags/*'
+
+          base="$(git merge-base origin/main upstream/main)"
+          git rev-list --reverse "${base}..origin/main" > "${RUNNER_TEMP}/patches"
+
+          if [[ "${base}" != "$(git rev-parse upstream/main)" ]]; then
+            git checkout -B main upstream/main
+            xargs git cherry-pick < "${RUNNER_TEMP}/patches"
+          fi
+
+      - name: Patch the latest upstream release
+        id: release
+        run: |
+          tag="$(git for-each-ref --format='%(refname:lstrip=2)' refs/upstream-tags/ |
+            grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)"
+          upstream="$(git rev-parse "refs/upstream-tags/${tag}^{commit}")"
+          ours="$(git rev-parse -q --verify "refs/tags/${tag}^{commit}" || true)"
+
+          # A fork tag that differs from upstream's has already been patched.
+          if [[ -n "${ours}" && "${ours}" != "${upstream}" ]]; then
+            exit 0
+          fi
+
+          git checkout --detach "${upstream}"
+          xargs git cherry-pick < "${RUNNER_TEMP}/patches"
+          git tag -f "${tag}"
+          echo "tag=${tag}" >> "${GITHUB_OUTPUT}"
+
+      - name: Run the specs our patches touch
+        if: steps.release.outputs.tag
+        run: ./bin/brew tests --only=hardware,utils/bottles/tag,github_packages
+
+      - name: Push
+        run: |
+          git push --force-with-lease=main:origin/main origin main
+          if [[ -n "${{ steps.release.outputs.tag }}" ]]; then
+            git push --force origin "refs/tags/${{ steps.release.outputs.tag }}"
+          fi
