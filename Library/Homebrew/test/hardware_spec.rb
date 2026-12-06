@@ -4,6 +4,13 @@
 require "hardware"
 
 RSpec.describe Hardware do
+  describe "CPU.arch" do
+    it "returns wasm32 for 32-bit WebAssembly" do
+      allow(Hardware::CPU).to receive_messages(type: :wasm, bits: 32)
+      expect(Hardware::CPU.arch).to eq(:wasm32)
+    end
+  end
+
   describe ".zig_cpu" do
     it "returns a specific Zig target CPU for known archs" do
       Hardware::CPU.optimization_flags.each_key do |arch|
