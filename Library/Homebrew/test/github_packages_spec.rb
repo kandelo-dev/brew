@@ -4,6 +4,13 @@
 require "github_packages"
 
 RSpec.describe GitHubPackages do
+  describe "platform labels" do
+    it "maps Kandelo wasm32 bottles to an OCI platform" do
+      expect(GitHubPackages::TAB_ARCH_TO_PLATFORM_ARCHITECTURE.fetch("wasm32")).to eq("wasm32")
+      expect(GitHubPackages::BUILT_ON_OS_TO_PLATFORM_OS.fetch("Kandelo")).to eq("kandelo")
+    end
+  end
+
   describe ".downloads" do
     before do
       allow(Time).to receive(:now).and_return(Time.utc(2026, 10, 23, 12))
