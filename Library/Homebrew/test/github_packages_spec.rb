@@ -5,6 +5,13 @@ require "attestation"
 require "github_packages"
 
 RSpec.describe GitHubPackages do
+  describe ".root_url" do
+    it "keeps the homebrew- prefix so the package name matches the repository" do
+      expect(described_class.root_url("Kandelo-Dev", "homebrew-tap-core"))
+        .to eq("https://ghcr.io/v2/kandelo-dev/homebrew-tap-core")
+    end
+  end
+
   describe "platform labels" do
     it "maps Kandelo wasm32 bottles to an OCI platform" do
       expect(GitHubPackages::TAB_ARCH_TO_PLATFORM_ARCHITECTURE.fetch("wasm32")).to eq("wasm32")
