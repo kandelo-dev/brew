@@ -216,8 +216,9 @@ class GitHubPackages
 
   sig { params(repo: String).returns(String) }
   def self.repo_without_prefix(repo)
-    # Remove redundant repository prefix for a shorter name.
-    repo.delete_prefix("homebrew-")
+    # Kandelo: keep the `homebrew-` prefix so the package namespace matches the
+    # repository name, which lets GitHub create new packages as public.
+    repo
   end
 
   sig { params(org: String, repo: String, prefix: String).returns(String) }
