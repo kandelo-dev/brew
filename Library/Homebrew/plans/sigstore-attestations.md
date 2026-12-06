@@ -99,7 +99,7 @@ Pull requests must always fill in the repository's pull request template
   it. `brew mirror-attestations` drives it for Homebrew/core from the
   attestations the GitHub API lists and pins each new index.
   `mirror-attestations.yml` in Homebrew/core runs it and has mirrored the
-  first three formulae.
+  first four formulae.
 - Homebrew/core signs in `publish-commit-bottles.yml`,
   `dispatch-build-bottle.yml`, `dispatch-rebottle.yml` and, when it is
   dispatched with `upload`, `create-replacement-pr.yml`. Each runs
@@ -315,6 +315,14 @@ Out of scope, and documented as such:
 - Withholding or corrupting bundles denies service: verification fails
   closed.
 
+Accepted for systems Homebrew no longer builds bottles for (decision 14):
+
+- On Intel macOS and on macOS versions older than the oldest supported, a
+  bottle with no attestation installs unverified with no warning. There an
+  attacker who can change the checksum metadata and the registry does not
+  need the publishing workflow to sign their bottle, as for every user
+  before attestations.
+
 Accepted for third-party taps, which are a stretch goal (decision 12):
 
 - Until PR 22 no third-party tap bottle is verified on the new path.
@@ -422,6 +430,32 @@ ref missing from the list costs a retry, not an install.
     removed unnoticed: an accepted risk in the threat model above.
 13. Only bottles of current formula versions matter. Superseded versions
     are neither mirrored nor counted in coverage.
+14. An attestation is required only on systems Homebrew still builds
+    bottles for: Linux and Apple Silicon macOS from the oldest supported
+    version. For Intel macOS and older macOS versions a bottle published
+    without an attestation cannot be replaced by one that has one: nothing
+    builds it any more and rebottling its formula drops it. 14,626 of the
+    52,943 current bottles (28%) are for such systems, as were 14 of the 16
+    bottles with no attestation among the 389 of the first 64 formulae.
+    `Attestation.required?` holds the rule. Where it does not hold, an
+    install still verifies every attestation there is and fails on one
+    that is invalid, but installs a bottle that has none with no warning:
+    a missing attestation is fatal or it is nothing.
+    The rule follows the system that installs and not the bottle's tag, so
+    removing a formula's newer bottles from the metadata does not make a
+    supported system accept an unattested one. No system needs a rule that
+    nothing can be attested, as the verifier runs wherever `brew` does.
+    Six formulae have no Apple Silicon bottle for the oldest supported
+    macOS, so supported systems pour their bottle for an older one, which
+    must then be attested. Five cannot be built on a newer macOS
+    (`maximum_macos`) and the transparency log has an entry signed by an
+    allow-listed workflow for each of their bottles, so none is a problem,
+    but the coverage report would count such a bottle with those for
+    systems no longer built for. The sixth, `portable-ruby`, is still
+    built for the oldest macOS on purpose and its four bottles verify, so
+    the rule requires an attestation of it everywhere. `brew
+    vendor-install` does not verify one: it takes the checksum from the
+    Homebrew/brew checkout.
 
 ### Distribution format
 
@@ -707,7 +741,7 @@ runner and one residential connection.
 | Stage | Gate to enter it |
 |---|---|
 | Opt-in (week 10) | PRs 2 to 17 in a stable tag; every tamper and outage test passes; targets above met |
-| Developers (week 11) | Catalogue sweep: 100% of current bottles have manifest digests in the formula and the API and a retrievable, valid bundle on two consecutive days; no false rejection in Homebrew/brew or Homebrew/core CI for seven days |
+| Developers (week 11) | Catalogue sweep: 100% of current bottles have manifest digests in the formula and the API and, if any system needs an attestation to install them (decision 14), a retrievable, valid bundle on two consecutive days; no false rejection in Homebrew/brew or Homebrew/core CI for seven days |
 | Unstable (week 12) | Same, plus no unresolved developer report and first-attempt bundle retrieval at least as reliable as bottle retrieval |
 | Stable (week 13) | Same over the unstable stage, plus offline reinstall from cache verified, trusted root canary green and mirrors documented |
 
@@ -725,7 +759,7 @@ runner and one residential connection.
 | 8 | brew | 6 | Done: `brew pr-upload --attestation-bundle` publishes bundles |
 | 9 | brew | 3 | Done: `brew pr-upload` writes the manifest digest at upload |
 | 10 | homebrew-core | 6 | Done: bundles passed to `brew pr-upload` |
-| 11 | brew, homebrew-core | 6 | brew done: `brew mirror-attestations`, digest required by `brew audit` and `brew generate-internal-api`; workflow done and three formulae mirrored; the rest of the catalogue left |
+| 11 | brew, homebrew-core | 6 | brew done: `brew mirror-attestations`, digest required by `brew audit` and `brew generate-internal-api`; workflow done and four formulae mirrored; the rest of the catalogue left |
 | 12 | brew | 7 | Retrieve and verify through the download queue |
 | 13 | brew | 7 | Remove the `gh`, token and API paths |
 | 14 | brew | 8 | Offline cache |
@@ -1010,7 +1044,7 @@ nothing else depends on them.
     an install reads the index the block pins. A dry run counts a bottle whose attestation
     it would publish as not yet published, so the coverage it reports is
     what GitHub Packages has. Coverage, bottles with no valid attestation
-    by filename and a
+    by filename if their system is still built for (decision 14) and a
     census (signer identities, bundle formats, log entry kinds and bundle
     sizes) go to standard output and the job summary, which says so if
     the run stopped before it had counted every formula. Now that every
@@ -1033,7 +1067,8 @@ nothing else depends on them.
     run, on 6 December 2026, mirrored the 20 bottles of `hello`, `figlet`
     and `cowsay`. GitHub Packages then had the manifests and indexes the
     dry run had built, digest for digest, and every published bundle
-    verified.
+    verified. A second run that day did the same for the one bottle of
+    `ca-certificates`.
     `bulk_list_bundles` stays in `attestation.rb`
     until PR 13 removes its other caller, `Attestation.prefetch`. A bottle
     whose attestations GitHub lists without a bundle of their own is
@@ -1053,7 +1088,15 @@ nothing else depends on them.
     kept. They are weekly, as reading every bottle's manifest counts as a
     download of each. Bottles with no valid attestation, e.g. any
     published between the backfill cutoff and the first signed publish, are
-    rebottled until the list is empty.
+    rebottled until the list is empty. The backfill also has nothing for
+    some older ones, e.g. every bottle of `abcde` and `cabocha` from before
+    its cutoff. Those for systems no longer built for are counted, not
+    listed, and stay as they are (decision 14). A formula that has one
+    for a system still built for, e.g. `cabocha`'s for `x86_64_linux`, is
+    rebottled whole with `dispatch-rebottle.yml`. That builds for the
+    systems still built for alone, so the formula loses its bottles for
+    the others: decided on 6 December 2026 over replacing the one bottle,
+    which no workflow can do.
 
     The command is a migration, not a permanent part of `brew`, so it is
     hidden from the manpage. It is a `brew` command and not a script in
@@ -1334,7 +1377,7 @@ Considered instead of the DSL change:
 |---|---|
 | GitHub Packages limits manifest annotations or removes manifests that no tag reaches | PR 7 found a 646 KB annotation served today, three times the largest possible bundle, and every superseded index it sampled kept since 2021; a current bottle's per-platform manifest is always listed by a tagged index. Not yet observed: a per-platform manifest that only a superseded index lists, which PR 7's push checks and PR 11's first formulae cover |
 | Rewriting the manifests of every current bottle breaks installs | PR 11 adds only the bundle, compares everything else before and after, starts with a handful of formulae and is resumable |
-| Some current bottles have no valid attestation | PR 11 census and coverage report; rebottle until none remain; the developers gate needs 100% |
+| Some current bottles have no valid attestation | PR 11 census and coverage report; rebottle until none remain for systems still built for; the developers gate also needs the older bottles such systems pour, which are attested; of the rest, a bottle with no attestation installs unverified where none is required and one with an invalid attestation fails everywhere (decision 14) |
 | A Sigstore key rotation or GitHub's move to Rekor v2 outpaces stable tags | PR 15 refresh and canary; `verify_bundle` rejects Rekor v2 until a real DSSE fixture and reviewed timestamp-authority support are available (design decision 1) |
 | A stale trusted root or a new bundle form stops every publish once PR 10 lands | Intended, as installs are unaffected (design decision 6); PR 15's refresh from week 7; the `actions/attest` pin changes in one workflow first (item 10); reverting PR 10 resumes publishing |
 | Homebrew's verifier lacks the former gem's outside review and use by other consumers | OpenSSL cryptography, exact input form, real and tampered fixtures, differential and mutation checks; independent security review, fuzzing and macOS/Linux catalogue coverage before rollout |
@@ -1363,7 +1406,7 @@ Considered instead of the DSL change:
   with the rest of the `gh` path.
 - Are Homebrew's CI and the catalogue sweep enough to judge the gates, or is
   an anonymous analytics event for verification failures wanted?
-- For a bottle with no valid attestation, is rebottling always acceptable or
+- For a bottle with no valid attestation that can be rebottled, is that always acceptable or
   is a one-off, separately allow-listed re-attestation workflow needed? It
   could also retire the backfill special cases from the client, at the
   price of Homebrew re-signing bottles it did not publish under that

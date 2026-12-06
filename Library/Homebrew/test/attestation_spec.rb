@@ -118,6 +118,20 @@ RSpec.describe Homebrew::Attestation do
     end
   end
 
+  describe "::required?" do
+    it "requires an attestation only of bottles for systems Homebrew still builds bottles for" do
+      oldest_supported = MacOSVersion.new(HOMEBREW_MACOS_OLDEST_SUPPORTED).to_sym
+      tags = [:"arm64_#{oldest_supported}", :arm64_linux, :x86_64_linux, :all, :arm64_big_sur, oldest_supported]
+
+      expect(tags.select { |tag| described_class.required?(Utils::Bottles::Tag.from_symbol(tag), "figlet") })
+        .to eq(tags.first(4))
+    end
+
+    it "requires an attestation of the bottles of `portable-ruby`, which are still built for an old macOS" do
+      expect(described_class.required?(Utils::Bottles::Tag.from_symbol(:big_sur), "portable-ruby")).to be(true)
+    end
+  end
+
   describe "::bulk_list_bundles" do
     # A real bundle that attests five bottles, two of them these.
     let(:bundle) { JSON.parse((TEST_FIXTURE_DIR/"attestation/create-replacement-pr.json").read) }

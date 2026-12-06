@@ -69,6 +69,9 @@ module Utils
           #{e}
         EOS
       rescue Homebrew::Attestation::MissingAttestationError, Homebrew::Attestation::InvalidAttestationError => e
+        return if e.is_a?(Homebrew::Attestation::MissingAttestationError) &&
+                  !Homebrew::Attestation.required?(Utils::Bottles.tag, bottle.name)
+
         raise CannotInstallFormulaError, <<~EOS
           The bottle for #{bottle.name} has an invalid build provenance attestation.
 
