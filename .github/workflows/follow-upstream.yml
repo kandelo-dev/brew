@@ -73,7 +73,7 @@ jobs:
 
       - name: Run the specs our patches touch
         if: steps.release.outputs.tag
-        run: ./bin/brew tests --only=hardware,utils/bottles/tag,github_packages
+        run: ./bin/brew tests --only=hardware,utils/bottles/tag,github_packages,development_tools
 
       - name: Push
         run: |
