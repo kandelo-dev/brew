@@ -69,6 +69,20 @@ RSpec.describe DevelopmentTools do
 
       expect(development_tools.clang_build_version).to eq(Version.new("1400"))
     end
+
+    it "reads a plain LLVM Clang version on Kandelo" do
+      stub_const("HOMEBREW_SYSTEM", "Kandelo")
+      allow(development_tools).to receive(:clang_version_output).and_return("clang version 23.1.3\n")
+
+      expect(development_tools.clang_build_version).to eq(Version.new("2313"))
+    end
+
+    it "ignores a plain LLVM Clang version elsewhere" do
+      stub_const("HOMEBREW_SYSTEM", "Linux")
+      allow(development_tools).to receive(:clang_version_output).and_return("clang version 23.1.3\n")
+
+      expect(development_tools.clang_build_version).to be_null
+    end
   end
 
   describe ".clear_version_cache" do
