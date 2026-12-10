@@ -103,6 +103,11 @@ class DevelopmentTools
 
       @clang_build_version ||= begin
         build_version = clang_version_output&.[](%r{clang(?:-| version [^ ]+ \(tags/RELEASE_)(\d{2,})}, 1)
+        # Kandelo: its clang prints a plain `clang version X.Y.Z`, so read the
+        # build version as LLVM's release tags spelled it (`RELEASE_XYZ`).
+        if build_version.nil? && HOMEBREW_SYSTEM == "Kandelo"
+          build_version = clang_version_output&.[](/^clang version (\d+\.\d+\.\d+)/, 1)&.delete(".")
+        end
         build_version ? Version.new(build_version) : Version::NULL
       end
     end
