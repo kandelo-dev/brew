@@ -97,7 +97,7 @@ module Homebrew
 
           livecheck(formula) if !args.skip_livecheck? && !skip_online_checks
 
-          test "brew", "style", "--formula", formula_name, report_analytics: true
+          check_style(formula_name)
           test(*audit, report_analytics: true) unless formula.deprecated?
           unless install_step_passed
             failed(formula_name, "install failed", ignore_failures:)
@@ -137,6 +137,13 @@ module Homebrew
         return if @unchanged_dependencies.blank?
 
         test "brew", "uninstall", "--formulae", "--force", "--ignore-dependencies", *@unchanged_dependencies
+      end
+
+      sig { params(formula_name: String).void }
+      def check_style(formula_name)
+        return unless TestBot.style?
+
+        test "brew", "style", "--formula", formula_name, report_analytics: true
       end
 
       sig { params(formula: Formula, formula_name: String).void }
