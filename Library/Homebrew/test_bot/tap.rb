@@ -28,6 +28,7 @@ module Homebrew
                         .sub(/\.git$/, "")
 
       return CoreTap.instance if url_path == CoreTap.instance.full_name
+      return CoreTap.instance if core_remote_repository?(url_path)
 
       begin
         Tap.fetch(url_path) if url_path.match?(HOMEBREW_TAP_REGEX)

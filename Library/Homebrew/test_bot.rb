@@ -43,6 +43,13 @@ module Homebrew
       Hardware::CPU.type != :wasm
     end
 
+    # Kandelo: HOMEBREW_CORE_GIT_REMOTE names the repository that is
+    # homebrew/core. Upstream's homebrew/core is only Homebrew/homebrew-core.
+    sig { params(repository: String).returns(T::Boolean) }
+    def core_remote_repository?(repository)
+      Tap.same_remote?("https://github.com/#{repository}", Homebrew::EnvConfig.core_git_remote)
+    end
+
     sig { params(args: Homebrew::Cmd::TestBotCmd::Args).returns(T::Boolean) }
     def local?(args)
       # Cask installers and GUI apps use the runner's actual home directory.
