@@ -56,6 +56,38 @@ RSpec.describe Homebrew::TestBot::PackagesDetect do
     FileUtils.rm_rf HOMEBREW_TAP_DIRECTORY/"thirdparty"
   end
 
+  it "diffs a pull request to the core remote's repository from its base branch" do
+    tap = Tap.fetch("thirdparty/core")
+    (tap.path/"Formula").mkpath
+    (tap.path/"Formula/old.rb").write("# formula")
+    git = ["git", "-C", tap.path.to_s]
+    Utils.safe_popen_read(*git, "init", "-b", "main")
+    Utils.safe_popen_read(*git, "add", ".")
+    Utils.safe_popen_read(*git, "commit", "-m", "Initial tap")
+    Utils.safe_popen_read(*git, "update-ref", "refs/remotes/origin/main", "HEAD")
+    Utils.safe_popen_read(*git, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+    Utils.safe_popen_read(*git, "switch", "-c", "changes")
+    (tap.path/"Formula/old.rb").append_lines("# changed")
+    Utils.safe_popen_read(*git, "commit", "-am", "Change a formula")
+
+    allow(tap).to receive(:core_tap?).and_return(true)
+    allow(Homebrew::EnvConfig).to receive(:core_git_remote)
+      .and_return("https://github.com/kandelo-dev/homebrew-core")
+    ENV["GITHUB_REPOSITORY"] = "kandelo-dev/homebrew-core"
+    ENV["GITHUB_BASE_REF"] = "main"
+    ENV["GITHUB_REF"] = "refs/pull/1/merge"
+    ENV["GITHUB_EVENT_NAME"] = "pull_request"
+    ENV["GITHUB_SHA"] = Utils.safe_popen_read(*git, "rev-parse", "HEAD").chomp
+    ENV["GITHUB_OUTPUT"] = (tap.path/"output").to_s
+    detect = described_class.new("HEAD", tap:, git: "git", dry_run: false, fail_fast: false, verbose: false)
+    args = Homebrew::Cmd::TestBotCmd.new(["--only-packages-detect"]).args
+
+    detect.run!(args:)
+    expect(detect.testing_formulae).to contain_exactly(a_string_ending_with("old"))
+  ensure
+    FileUtils.rm_rf HOMEBREW_TAP_DIRECTORY/"thirdparty"
+  end
+
   it "detects merge-group changes from origin/main when origin/HEAD is missing" do
     mktmpdir do |path|
       tap = Tap.fetch("thirdparty/queued")

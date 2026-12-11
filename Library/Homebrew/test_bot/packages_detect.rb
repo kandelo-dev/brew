@@ -153,7 +153,9 @@ module Homebrew
             end
             diff_end_sha1 = current_sha1
           end
-        elsif (tap = self.tap.presence) && tap.full_name.casecmp(github_repository)&.zero?
+        elsif (tap = self.tap.presence) &&
+              (tap.full_name.casecmp(github_repository)&.zero? ||
+               (tap.core_tap? && TestBot.core_remote_repository?(github_repository.to_s)))
           # Use GitHub Actions variables for pull request jobs.
           if (base_ref = ENV.fetch("GITHUB_BASE_REF", nil)).present?
             unless tap.official?
