@@ -108,7 +108,7 @@ module Homebrew
             origin_ref, diff_start_sha1 = local_revision_base(@tap)
             diff_end_sha1 = current_sha1
           end
-        elsif (tap = self.tap.presence) && tap.full_name.casecmp?(github_repository)
+        elsif (tap = self.tap.presence) && tap_repository?(tap, github_repository)
           origin_ref, diff_start_sha1 = github_revision_base(tap, github_ref, github_sha)
           diff_end_sha1 = github_sha
         end
@@ -205,6 +205,14 @@ module Homebrew
         return ["HEAD", rev_parse("HEAD^")] unless tap.git_repository.origin_branch_name
 
         ["origin/HEAD", rev_parse("origin/HEAD")]
+      end
+
+      # Kandelo: homebrew/core's repository may be another one than Homebrew/homebrew-core.
+      sig { params(tap: Tap, repository: T.nilable(String)).returns(T::Boolean) }
+      def tap_repository?(tap, repository)
+        return true if tap.full_name.casecmp?(repository.to_s)
+
+        tap.core_tap? && TestBot.core_remote_repository?(repository.to_s)
       end
 
       sig { params(github_repository: T.nilable(String), github_ref: T.nilable(String)).returns(T.nilable(String)) }
