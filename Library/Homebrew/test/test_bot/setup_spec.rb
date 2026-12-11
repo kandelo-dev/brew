@@ -38,5 +38,23 @@ RSpec.describe Homebrew::TestBot::Setup do
       expect(setup.run!(args: instance_double(Homebrew::Cmd::TestBotCmd::Args)).command)
         .to eq(%w[brew doctor --debug])
     end
+
+    it "installs the style gems except on Kandelo" do
+      args = Homebrew::Cmd::TestBotCmd.new(["--only-setup"]).args
+      groups = []
+      allow(setup).to receive(:test) do |*arguments|
+        groups << arguments.last if arguments.first(2) == %w[brew install-bundler-gems]
+        instance_double(Homebrew::TestBot::Step, passed?: true)
+      end
+
+      setup.run!(args:)
+      allow(Hardware::CPU).to receive(:type).and_return(:wasm)
+      setup.run!(args:)
+
+      expect(groups).to eq %w[
+        --add-groups=ast,audit,bottle,formula_test,livecheck,style
+        --add-groups=ast,audit,bottle,formula_test,livecheck
+      ]
+    end
   end
 end
