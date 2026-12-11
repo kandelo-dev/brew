@@ -195,4 +195,35 @@ RSpec.describe Homebrew::TestBot::PackagesDetect do
       path.cd { Homebrew::TestBot::TestRunner.run!(local_tap, git: "git", args:) }
     end
   end
+
+  context "with a pull request to the core remote's repository" do
+    sig { returns(Tap) }
+    let(:tap) { Tap.fetch("thirdparty/core") }
+
+    before do
+      formula = write_test_file(tap.path/"Formula/old.rb", "# formula")
+      git = ["git", "-C", tap.path.to_s]
+      commit_tap(tap, "Initial tap", initial: true)
+      Utils.safe_popen_read(*git, "update-ref", "refs/remotes/origin/main", "HEAD")
+      Utils.safe_popen_read(*git, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+      Utils.safe_popen_read(*git, "switch", "-c", "changes")
+      formula.append_lines("# changed")
+      commit_tap(tap, "Change a formula")
+
+      allow(tap).to receive(:core_tap?).and_return(true)
+      allow(Homebrew::EnvConfig).to receive(:core_git_remote).and_return("https://github.com/kandelo-dev/homebrew-core")
+      github_event(tap, "pull_request", "refs/pull/1/merge")
+      ENV["GITHUB_REPOSITORY"] = "kandelo-dev/homebrew-core"
+    end
+
+    after do
+      FileUtils.rm_rf HOMEBREW_TAP_DIRECTORY/"thirdparty"
+    end
+
+    it "diffs it from its base branch" do
+      detect = described_class.new("HEAD", tap:, git: "git", dry_run: false, fail_fast: false, verbose: false)
+      detect.run!(args:)
+      expect(detect.testing_formulae).to contain_exactly(a_string_ending_with("old"))
+    end
+  end
 end
