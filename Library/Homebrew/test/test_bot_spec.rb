@@ -129,6 +129,18 @@ RSpec.describe Homebrew::TestBot do
   describe "::resolve_test_tap" do
     after { FileUtils.rm_rf HOMEBREW_TAP_DIRECTORY/"thirdparty" }
 
+    it "resolves the repository HOMEBREW_CORE_GIT_REMOTE names to homebrew/core", :aggregate_failures do
+      allow(Homebrew::EnvConfig).to receive(:core_git_remote)
+        .and_return("https://github.com/kandelo-dev/homebrew-core")
+
+      with_env(GITHUB_REPOSITORY: "kandelo-dev/homebrew-core") do
+        expect(described_class.resolve_test_tap).to eq(CoreTap.instance)
+      end
+      with_env(GITHUB_REPOSITORY: "kandelo-dev/homebrew-other") do
+        expect(described_class.resolve_test_tap).not_to eq(CoreTap.instance)
+      end
+    end
+
     it "uses the tap containing the working directory without a GitHub repository" do
       ENV.delete("GITHUB_REPOSITORY")
       tap = Tap.fetch("thirdparty", "foo")
