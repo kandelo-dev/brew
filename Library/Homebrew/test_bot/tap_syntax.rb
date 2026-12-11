@@ -20,7 +20,7 @@ module Homebrew
             test "brew", "typecheck", tapped.name
           end
 
-          test "brew", "style", tapped.name
+          test "brew", "style", tapped.name if TestBot.style?
         end
 
         return if tapped.formula_files.blank? && tapped.cask_files.blank?

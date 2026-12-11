@@ -36,6 +36,14 @@ module Homebrew
       args.cleanup? || GitHub::Actions.env_set?
     end
 
+    # Kandelo: the style gems need sorbet-static, a native Sorbet executable
+    # with no wasm32 build, so Bundler cannot install them on Kandelo and
+    # style is checked on another platform.
+    sig { returns(T::Boolean) }
+    def style?
+      Hardware::CPU.type != :wasm
+    end
+
     sig { params(args: Homebrew::Cmd::TestBotCmd::Args).returns(T::Boolean) }
     def local?(args)
       # Cask installers and GUI apps use the runner's actual home directory.

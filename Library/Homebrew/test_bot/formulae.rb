@@ -806,7 +806,7 @@ module Homebrew
 
           livecheck(formula) if !args.skip_livecheck? && !skip_online_checks
 
-          test "brew", "style", "--formula", formula_name, report_analytics: true
+          test "brew", "style", "--formula", formula_name, report_analytics: true if TestBot.style?
           test(*audit, report_analytics: true) unless formula.deprecated?
           unless install_step_passed
             failed(formula_name, "install failed", ignore_failures:)
