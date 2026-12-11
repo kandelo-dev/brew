@@ -1,0 +1,204 @@
+name: Kandelo Docker
+
+# Publish ghcr.io/kandelo-dev/brew, as upstream's docker.yml publishes
+# ghcr.io/homebrew/brew. Upstream's workflow builds Ubuntu images and stays
+# disabled in this fork (follow-upstream.yml).
+#
+# The image is built in two layers:
+# - ghcr.io/kandelo-dev/brew/kandelo-ci-base:<revision>, a Kandelo machine
+#   in a Linux container, built from the pinned Automattic/kandelo revision
+#   below (images/ci-base in that repository). It is built once per
+#   revision.
+# - ghcr.io/kandelo-dev/brew, this repository's Dockerfile `FROM` that base.
+#
+# Both are public because of how they are named and pushed, not because of
+# a setting: GitHub Packages creates a package public, and linked to this
+# repository, when this repository's workflow token first pushes it, its
+# name is this repository's (`brew`) or starts with it (`brew/...`), and it
+# carries `org.opencontainers.image.source` naming this repository. A
+# package pushed with a personal token, or named outside `brew/`, is created
+# private. The kandelo-dev organization allows public packages and keeps
+# "Inherit access from source repository" on.
+#
+# The base image's guest half (the Kandelo root filesystem, kernel and guest
+# program list) is downloaded from this repository's prerelease
+# `kandelo-ci-guest-<revision>`. Kandelo builds every guest package from
+# source, which takes longer than a GitHub runner allows, so a maintainer
+# builds the guest with build-ci-base-image.sh and uploads its guest
+# directory. The guest is WebAssembly, so one guest serves every platform.
+#
+# To move to a newer Kandelo, upload its guest and change KANDELO_REVISION.
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kandelo-docker-${{ github.ref }}
+
+defaults:
+  run:
+    shell: bash -xeuo pipefail {0}
+
+env:
+  KANDELO_REPOSITORY: Automattic/kandelo
+  KANDELO_REVISION: 884bd95dc5fe37e54c672b49be8cca30297078a2 # ci/homebrew-integration
+  BASE_IMAGE: ghcr.io/kandelo-dev/brew/kandelo-ci-base
+
+jobs:
+  base:
+    if: github.repository == 'kandelo-dev/brew'
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.image.outputs.image }}
+    steps:
+      - name: Log in to GitHub Packages
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Check for a base image of this revision
+        id: image
+        run: |
+          image="${BASE_IMAGE}:${KANDELO_REVISION}"
+          echo "image=${image}" >>"${GITHUB_OUTPUT}"
+          if docker manifest inspect "${image}" >/dev/null 2>&1; then
+            echo "exists=true" >>"${GITHUB_OUTPUT}"
+          else
+            echo "exists=false" >>"${GITHUB_OUTPUT}"
+          fi
+
+      - name: Make room on the runner
+        if: steps.image.outputs.exists == 'false'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Checkout Kandelo
+        if: steps.image.outputs.exists == 'false'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ env.KANDELO_REPOSITORY }}
+          ref: ${{ env.KANDELO_REVISION }}
+          path: kandelo
+          persist-credentials: false
+
+      - name: Download the guest
+        if: steps.image.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "kandelo-ci-guest-${KANDELO_REVISION}" \
+            --repo "${GITHUB_REPOSITORY}" --dir guest
+          ls -l guest
+
+      - name: Set up Docker Buildx
+        if: steps.image.outputs.exists == 'false'
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          cache-binary: false
+
+      - name: Build the base image
+        if: steps.image.outputs.exists == 'false'
+        working-directory: kandelo
+        env:
+          IMAGE: ${{ steps.image.outputs.image }}
+        run: images/ci-base/build-ci-base-image.sh --platform linux/amd64 --guest "${GITHUB_WORKSPACE}/guest" --tag "${IMAGE}"
+
+      - name: Push the base image
+        if: steps.image.outputs.exists == 'false'
+        env:
+          IMAGE: ${{ steps.image.outputs.image }}
+        run: |
+          docker buildx build --builder default --load --tag "${IMAGE}" - <<EOF
+          FROM ${IMAGE}
+          LABEL org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}
+          EOF
+          docker push "${IMAGE}"
+
+  brew:
+    needs: base
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Fetch origin/HEAD from Git
+        run: git fetch origin HEAD
+
+      - name: Determine build attributes
+        id: attributes
+        run: |
+          brew_version="$(git describe --tags --dirty --abbrev=7)"
+          core_revision="$(git ls-remote https://github.com/kandelo-dev/homebrew-core refs/heads/main | cut -f1)"
+          tags="ghcr.io/kandelo-dev/brew:${brew_version}"
+          if [[ "${GITHUB_REF}" == "refs/heads/main" ]]; then
+            tags+=$'\n'"ghcr.io/kandelo-dev/brew:main"
+          fi
+          DELIMITER="END_$(uuidgen)"
+          {
+            echo "core_revision=${core_revision}"
+            echo "tags<<${DELIMITER}"
+            echo "${tags}"
+            echo "${DELIMITER}"
+            echo "labels<<${DELIMITER}"
+            echo "org.opencontainers.image.created=$(date --rfc-3339=seconds --utc)"
+            echo "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}"
+            echo "org.opencontainers.image.version=${brew_version}"
+            echo "org.opencontainers.image.revision=${GITHUB_SHA}"
+            echo "org.opencontainers.image.vendor=${GITHUB_REPOSITORY_OWNER}"
+            echo "org.opencontainers.image.licenses=BSD-2-Clause"
+            echo "${DELIMITER}"
+          } >>"${GITHUB_OUTPUT}"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          cache-binary: false
+
+      - name: Log in to GitHub Packages
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Build Docker image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          tags: brew
+          build-args: |
+            base=${{ needs.base.outputs.image }}
+            HOMEBREW_CORE_REVISION=${{ steps.attributes.outputs.core_revision }}
+          labels: ${{ steps.attributes.outputs.labels }}
+
+      - name: Run brew test-bot --only-setup
+        run: docker run --env HOMEBREW_DEVELOPER=1 --rm brew brew test-bot --only-setup
+
+      - name: Push the Docker image
+        env:
+          TAGS: ${{ steps.attributes.outputs.tags }}
+        run: |
+          while read -r tag; do
+            docker tag brew "${tag}"
+            docker push "${tag}"
+          done <<<"${TAGS}"
