@@ -83,6 +83,7 @@ module Homebrew
       }
       def audit_command(type, name, args:, new_package:, online: !args.skip_online_checks?)
         command = ["brew", "audit", "--#{type}", name]
+        command << "--skip-style" if new_package && !TestBot.style?
         command << "--online" if online
         exceptions = args.except.to_a.dup
         if new_package
