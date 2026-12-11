@@ -35,7 +35,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh workflow list --all --json path,state \
-            --jq '.[] | select(.state == "active" and .path != ".github/workflows/follow-upstream.yml") | .path' |
+            --jq '.[] | select(.state == "active" and .path != ".github/workflows/follow-upstream.yml" and .path != ".github/workflows/kandelo-docker.yml") | .path' |
             while read -r path; do gh workflow disable "$(basename "${path}")"; done
 
       - name: Rebase our patches onto upstream main
