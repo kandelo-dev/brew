@@ -8,7 +8,9 @@ module Homebrew
       def run!(args:)
         test_header(:Setup)
 
-        test "brew", "install-bundler-gems", "--add-groups=ast,audit,bottle,formula_test,livecheck,style"
+        groups = %w[ast audit bottle formula_test livecheck]
+        groups << "style" if TestBot.style?
+        test "brew", "install-bundler-gems", "--add-groups=#{groups.join(",")}"
 
         # Always output `brew config` output even when it doesn't fail.
         test "brew", "config", verbose: true
