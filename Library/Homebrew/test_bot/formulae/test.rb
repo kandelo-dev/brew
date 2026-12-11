@@ -112,7 +112,7 @@ module Homebrew
       def check_formula(formula_name, args, formula, audit, skip_online_checks:)
         livecheck(formula) if !args.skip_livecheck? && !skip_online_checks
 
-        test "brew", "style", "--formula", formula_name, report_analytics: true
+        test "brew", "style", "--formula", formula_name, report_analytics: true if TestBot.style?
         test(*audit, report_analytics: true) unless formula.deprecated?
       end
 
