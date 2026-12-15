@@ -691,6 +691,11 @@ module Homebrew
       return unless @core_tap
       return unless @new_formula
 
+      # Kandelo: formulae.brew.sh's API doesn't serve Kandelo, which uses git
+      # taps only, so there is no list of packages to check against.
+      # KANDELO-REVISIT: check against this tap's own formulae instead.
+      return if HOMEBREW_SYSTEM == "Kandelo"
+
       # Using internal API here as using `Formulary.factory` is too slow
       return if !@online && !Homebrew::API::Internal.cached_packages_json_file_path.exist?
 
