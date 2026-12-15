@@ -2687,6 +2687,20 @@ RSpec.describe Homebrew::FormulaAuditor do
       expect(fa.new_formula_problems).to be_empty
     end
 
+    specify "it skips the duplicate check on Kandelo" do
+      stub_const("HOMEBREW_SYSTEM", "Kandelo")
+      fa = formula_auditor "duplicate-foo", <<~RUBY, new_formula: true, core_tap: true, online: true
+        class DuplicateFoo < Formula
+          url "https://brew.sh/foo-1.0.tgz"
+        end
+      RUBY
+      expect(Homebrew::API::Internal).not_to receive(:formula_hashes)
+
+      fa.audit_duplicate_formula
+
+      expect(fa.new_formula_problems).to be_empty
+    end
+
     specify "it skips the duplicate check offline when no packages data is cached" do
       fa = formula_auditor "duplicate-foo", <<~RUBY, new_formula: true, core_tap: true, online: false
         class DuplicateFoo < Formula
