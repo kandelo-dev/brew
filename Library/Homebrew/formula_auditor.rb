@@ -223,8 +223,14 @@ module Homebrew
         return
       end
 
-      cask_tokens = CoreCaskTap.instance.cask_tokens.presence
-      cask_tokens ||= Homebrew::API.cask_tokens
+      cask_tokens = if HOMEBREW_SYSTEM == "Kandelo"
+        # Kandelo: formulae.brew.sh's API doesn't serve Kandelo, which uses git
+        # taps only, so there is no list of casks to check against.
+        # KANDELO-REVISIT: check homebrew/cask's tokens from its git tap instead.
+        []
+      else
+        CoreCaskTap.instance.cask_tokens.presence || Homebrew::API.cask_tokens
+      end
 
       if cask_tokens.include?(name)
         problem "Formula name conflicts with an existing Homebrew/cask cask's token."
