@@ -64,7 +64,11 @@ module Superenv
   end
 
   sig { returns(T.nilable(Pathname)) }
-  def self.bin; end
+  def self.bin
+    # Kandelo: build under superenv, as macOS and Linux do. Kandelo has no
+    # OS extension, so it uses the generic shims, which run on any OS.
+    shims_path.realpath if HOMEBREW_SYSTEM == "Kandelo"
+  end
 
   sig { params(env: T.nilable(String)).returns(T::Boolean) }
   def self.enabled_for?(env)
