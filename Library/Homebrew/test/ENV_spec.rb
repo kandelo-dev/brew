@@ -296,6 +296,25 @@ RSpec.describe "ENV" do
   describe Superenv do
     include_examples EnvActivation
 
+    describe "::bin without an OS extension" do
+      # The macOS or Linux extension that runs these tests overrides `bin`.
+      let(:generic_bin) { described_class.method(:bin).super_method }
+
+      it "is Superenv's own method" do
+        expect(generic_bin&.owner).to eq(described_class.singleton_class)
+      end
+
+      it "is the shims on Kandelo" do
+        stub_const("HOMEBREW_SYSTEM", "Kandelo")
+        expect(generic_bin&.call).to eq(described_class.shims_path.realpath)
+      end
+
+      it "is nil on other systems" do
+        stub_const("HOMEBREW_SYSTEM", "Plan9")
+        expect(generic_bin&.call).to be_nil
+      end
+    end
+
     it "initializes deps" do
       expect([env.deps, env.keg_only_deps]).to all(eq([]))
     end
