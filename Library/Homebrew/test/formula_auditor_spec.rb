@@ -774,6 +774,22 @@ RSpec.describe Homebrew::FormulaAuditor do
       expect(fa.problems).to be_empty
     end
 
+    specify "it doesn't look up casks in the API on Kandelo" do
+      stub_const("HOMEBREW_SYSTEM", "Kandelo")
+      fa = formula_auditor "foo", <<~RUBY, core_tap: true, strict: true
+        class Foo < Formula
+          url "https://brew.sh/foo-1.0.tgz"
+          homepage "https://brew.sh"
+        end
+      RUBY
+      expect(Homebrew::API).not_to receive(:cask_tokens)
+      expect(CoreCaskTap.instance).not_to receive(:cask_tokens)
+
+      fa.audit_name
+
+      expect(fa.problems).to be_empty
+    end
+
     specify "uppercase formula name" do
       fa = formula_auditor "Foo", <<~RUBY
         class Foo < Formula
