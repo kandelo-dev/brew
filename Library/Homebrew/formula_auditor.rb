@@ -901,7 +901,7 @@ module Homebrew
           ra.problems.each { |message| problem "#{name} patch: #{message}" }
         end
 
-        next if spec.patches.empty?
+        next unless patches_need_upstream?(spec.patches)
         next if !@new_formula || !@core_tap
 
         new_formula_problem(
@@ -1384,6 +1384,19 @@ module Homebrew
     sig { params(message: String, location: T.nilable(Homebrew::SourceLocation), corrected: T::Boolean).void }
     def new_formula_problem(message, location: nil, corrected: false)
       @new_formula_problems << { message:, location:, corrected: }
+    end
+
+    sig { params(patches: T::Array[T.any(EmbeddedPatch, ExternalPatch)]).returns(T::Boolean) }
+    def patches_need_upstream?(patches)
+      return false if patches.empty?
+      # Kandelo: upstream projects don't build on Kandelo yet, so a new formula
+      # may carry patches, each declared `type :unofficial`: a patch upstream
+      # didn't write. Any other patch still needs upstream first.
+      return true if HOMEBREW_SYSTEM != "Kandelo"
+
+      patches.any? do |patch|
+        !(patch.is_a?(ExternalPatch) || patch.is_a?(LocalPatch)) || patch.type != :unofficial
+      end
     end
 
     sig { params(repo_owner: String).returns(T::Boolean) }
