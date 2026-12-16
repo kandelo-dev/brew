@@ -1543,6 +1543,46 @@ RSpec.describe Homebrew::FormulaAuditor do
       fa.audit_specs
       expect(fa.problems).to be_empty
     end
+
+    describe "a new formula's patches" do
+      let(:patch_problem) do
+        "Formulae should not require patches to build. Patches should be submitted and accepted upstream first."
+      end
+      let(:unofficial_file_patch) { "patch do\n  file \"Patches/foo/fix.patch\"\n  type :unofficial\nend" }
+      let(:unofficial_url_patch) do
+        "patch do\n  url \"https://brew.sh/fix.patch\"\n  " \
+          "sha256 \"31cccfc6630528db1c8e3a06f6decf2a370060b982841cfab2b8677400a5092e\"\n  type :unofficial\nend"
+      end
+
+      def audit_patches(patches)
+        fa = formula_auditor "foo", <<~RUBY, new_formula: true, core_tap: true
+          class Foo < Formula
+            url "https://brew.sh/foo-1.0.tgz"
+            sha256 "31cccfc6630528db1c8e3a06f6decf2a370060b982841cfab2b8677400a5092e"
+
+          #{patches.gsub(/^/, "  ")}
+          end
+        RUBY
+        fa.audit_specs
+        fa.new_formula_problems.map { |problem| problem[:message] }
+      end
+
+      it "may be unofficial on Kandelo" do
+        stub_const("HOMEBREW_SYSTEM", "Kandelo")
+        expect(audit_patches("#{unofficial_file_patch}\n#{unofficial_url_patch}")).to be_empty
+      end
+
+      it "must all be unofficial on Kandelo" do
+        stub_const("HOMEBREW_SYSTEM", "Kandelo")
+        expect(audit_patches("#{unofficial_file_patch}\npatch :p1, \"fix\"")).to include(patch_problem)
+        expect(audit_patches("patch do\n  file \"Patches/foo/fix.patch\"\nend")).to include(patch_problem)
+      end
+
+      it "may not be unofficial on other systems" do
+        stub_const("HOMEBREW_SYSTEM", "Plan9")
+        expect(audit_patches(unofficial_file_patch)).to include(patch_problem)
+      end
+    end
   end
 
   it "reports an unavailable dependency by name" do
