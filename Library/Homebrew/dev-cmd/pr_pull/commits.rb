@@ -20,8 +20,11 @@ module Homebrew
         [first_line.strip, body, trailers]
       end
 
-      sig { params(git_repo: GitRepository, pull_request: T.nilable(String), dry_run: T::Boolean).void }
-      def signoff!(git_repo, pull_request: nil, dry_run: false)
+      sig {
+        params(git_repo: GitRepository, pull_request: T.nilable(String), user: T.nilable(String),
+               repo: T.nilable(String), dry_run: T::Boolean).void
+      }
+      def signoff!(git_repo, pull_request: nil, user: nil, repo: nil, dry_run: false)
         msg = git_repo.commit_message
         return if msg.blank?
 
@@ -32,7 +35,10 @@ module Homebrew
           tap = Tap.from_path(git_repo.pathname)
           raise ArgumentError, "#{git_repo.pathname} is not in a tap" if tap.nil?
 
-          review_trailers = GitHub.repository_approved_reviews(tap.user, tap.full_repository, pull_request).map do |r|
+          # Kandelo: read reviews from the pull request's own repository, which
+          # for homebrew/core is the one HOMEBREW_CORE_GIT_REMOTE names.
+          review_trailers = GitHub.repository_approved_reviews(user || tap.user, repo || tap.full_repository,
+                                                               pull_request).map do |r|
             "Signed-off-by: #{r["name"]} <#{r["email"]}>"
           end
           trailers = trailers.lines.concat(review_trailers).map(&:strip).uniq.join("\n")

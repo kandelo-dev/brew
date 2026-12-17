@@ -6,7 +6,10 @@ module Homebrew
     class PrPull
       sig { params(arg: String, tap: Tap).void }
       def pull_request!(arg, tap)
-        arg = "#{tap.default_remote}/pull/#{arg}" if arg.to_i.positive?
+        # Kandelo: homebrew/core's pull requests are in the repository
+        # HOMEBREW_CORE_GIT_REMOTE names, not always Homebrew/homebrew-core.
+        pull_remote = tap.core_tap? ? Homebrew::EnvConfig.core_git_remote : tap.default_remote
+        arg = "#{pull_remote}/pull/#{arg}" if arg.to_i.positive?
         url_match = arg.match HOMEBREW_PULL_OR_COMMIT_URL_REGEX
         _, user, repo, pr = *url_match
         odie "Not a GitHub pull request: #{arg}" if !user || !repo || !pr
@@ -57,7 +60,7 @@ module Homebrew
                 autosquash!(original_commit, tap:, cherry_picked: !args.no_cherry_pick?, replayed_onto:,
                             verbose: args.verbose?, resolve: args.resolve?, reason: args.message)
               end
-              signoff!(git_repo, pull_request: pr, dry_run: args.dry_run?) unless args.clean?
+              signoff!(git_repo, pull_request: pr, user:, repo:, dry_run: args.dry_run?) unless args.clean?
             end
 
             unless formulae_need_bottles?(tap, original_commit, pr_labels)
