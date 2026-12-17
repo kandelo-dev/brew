@@ -1572,7 +1572,14 @@ RSpec.describe Homebrew::FormulaAuditor do
         expect(audit_patches("#{unofficial_file_patch}\n#{unofficial_url_patch}")).to be_empty
       end
 
-      it "must all be unofficial on Kandelo" do
+      it "may be the project's own on Kandelo" do
+        stub_const("HOMEBREW_SYSTEM", "Kandelo")
+        %w[cherry_pick backport].each do |type|
+          expect(audit_patches(unofficial_url_patch.sub(":unofficial", ":#{type}"))).to be_empty
+        end
+      end
+
+      it "must all declare a type on Kandelo" do
         stub_const("HOMEBREW_SYSTEM", "Kandelo")
         expect(audit_patches("#{unofficial_file_patch}\npatch :p1, \"fix\"")).to include(patch_problem)
         expect(audit_patches("patch do\n  file \"Patches/foo/fix.patch\"\nend")).to include(patch_problem)
