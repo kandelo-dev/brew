@@ -47,7 +47,7 @@ defaults:
 
 env:
   KANDELO_REPOSITORY: Automattic/kandelo
-  KANDELO_REVISION: 14441cf3748457b703f73f1f433f7738bf7344bc # ci/homebrew-integration-2
+  KANDELO_REVISION: 4021d3547da1fd232ccc6c28c13221d4dd12f502 # develop
   BASE_IMAGE: ghcr.io/kandelo-dev/brew/kandelo-ci-base
 
 jobs:
