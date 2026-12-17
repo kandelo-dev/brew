@@ -94,7 +94,10 @@ module Homebrew
         Utils::Git.setup_gpg!
 
         args.named.uniq.each do |arg|
-          arg = "#{tap.default_remote}/pull/#{arg}" if arg.to_i.positive?
+          # Kandelo: homebrew/core's pull requests are in the repository
+          # HOMEBREW_CORE_GIT_REMOTE names, not always Homebrew/homebrew-core.
+          pull_remote = tap.core_tap? ? Homebrew::EnvConfig.core_git_remote : tap.default_remote
+          arg = "#{pull_remote}/pull/#{arg}" if arg.to_i.positive?
           url_match = arg.match HOMEBREW_PULL_OR_COMMIT_URL_REGEX
           _, user, repo, pr = *url_match
           odie "Not a GitHub pull request: #{arg}" if !user || !repo || !pr
@@ -143,7 +146,7 @@ module Homebrew
                   autosquash!(original_commit, tap:, cherry_picked: !args.no_cherry_pick?,
                               verbose: args.verbose?, resolve: args.resolve?, reason: args.message)
                 end
-                signoff!(git_repo, pull_request: pr, dry_run: args.dry_run?) unless args.clean?
+                signoff!(git_repo, pull_request: pr, user:, repo:, dry_run: args.dry_run?) unless args.clean?
               end
 
               unless formulae_need_bottles?(tap, original_commit, pr_labels)
@@ -212,8 +215,11 @@ module Homebrew
         [first_line.strip, body, trailers]
       end
 
-      sig { params(git_repo: GitRepository, pull_request: T.nilable(String), dry_run: T::Boolean).void }
-      def signoff!(git_repo, pull_request: nil, dry_run: false)
+      sig {
+        params(git_repo: GitRepository, pull_request: T.nilable(String), user: T.nilable(String),
+               repo: T.nilable(String), dry_run: T::Boolean).void
+      }
+      def signoff!(git_repo, pull_request: nil, user: nil, repo: nil, dry_run: false)
         msg = git_repo.commit_message
         return if msg.blank?
 
@@ -224,7 +230,10 @@ module Homebrew
           tap = Tap.from_path(git_repo.pathname)
           raise ArgumentError, "#{git_repo.pathname} is not in a tap" if tap.nil?
 
-          review_trailers = GitHub.repository_approved_reviews(tap.user, tap.full_repository, pull_request).map do |r|
+          # Kandelo: read reviews from the pull request's own repository, which
+          # for homebrew/core is the one HOMEBREW_CORE_GIT_REMOTE names.
+          review_trailers = GitHub.repository_approved_reviews(user || tap.user, repo || tap.full_repository,
+                                                               pull_request).map do |r|
             "Signed-off-by: #{r["name"]} <#{r["email"]}>"
           end
           trailers = trailers.lines.concat(review_trailers).map(&:strip).uniq.join("\n")
