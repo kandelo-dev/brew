@@ -980,7 +980,7 @@ RSpec.describe Homebrew::FormulaAuditor do
       expect(fa.problems).to be_empty
     end
 
-    specify "it doesn't look up casks in the API on Kandelo" do
+    specify "it doesn't look up casks in the API on Kandelo", :aggregate_failures do
       stub_const("HOMEBREW_SYSTEM", "Kandelo")
       fa = formula_auditor "foo", <<~RUBY, core_tap: true, strict: true
         class Foo < Formula
@@ -2106,7 +2106,14 @@ RSpec.describe Homebrew::FormulaAuditor do
         expect(audit_patches("#{unofficial_file_patch}\n#{unofficial_url_patch}")).to be_empty
       end
 
-      it "must all be unofficial on Kandelo" do
+      it "may be the project's own on Kandelo" do
+        stub_const("HOMEBREW_SYSTEM", "Kandelo")
+        %w[cherry_pick backport].each do |type|
+          expect(audit_patches(unofficial_url_patch.sub(":unofficial", ":#{type}"))).to be_empty
+        end
+      end
+
+      it "must all declare a type on Kandelo", :aggregate_failures do
         stub_const("HOMEBREW_SYSTEM", "Kandelo")
         expect(audit_patches("#{unofficial_file_patch}\npatch :p1, \"fix\"")).to include(patch_problem)
         expect(audit_patches("patch do\n  file \"Patches/foo/fix.patch\"\nend")).to include(patch_problem)
@@ -3484,7 +3491,7 @@ RSpec.describe Homebrew::FormulaAuditor do
       expect(fa.new_formula_problems).to be_empty
     end
 
-    specify "it skips the duplicate check on Kandelo" do
+    specify "it skips the duplicate check on Kandelo", :aggregate_failures do
       stub_const("HOMEBREW_SYSTEM", "Kandelo")
       fa = formula_auditor "duplicate-foo", <<~RUBY, new_formula: true, core_tap: true, online: true
         class DuplicateFoo < Formula
