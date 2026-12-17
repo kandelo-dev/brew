@@ -236,6 +236,24 @@ RSpec.describe Homebrew::DevCmd::PrPull do
     end
   end
 
+  describe "#signoff! with a pull request" do
+    it "reads approving reviews from the pull request's repository" do
+      (tap.path/"Formula").mkpath
+      formula_file.write(formula)
+      cd tap.path do
+        SystemCommand.safe_system Utils::Git.git, "init"
+        SystemCommand.safe_system Utils::Git.git, "add", formula_file
+        SystemCommand.safe_system Utils::Git.git, "commit", "-m", "foo 1.0 (new formula)"
+      end
+      expect(GitHub).to receive(:repository_approved_reviews)
+        .with("kandelo-dev", "homebrew-core", "9")
+        .and_return([{ "name" => "Reviewer", "email" => "reviewer@example.com" }])
+      pr_pull.signoff!(tap.git_repository, pull_request: "9", user: "kandelo-dev", repo: "homebrew-core")
+      expect(tap.git_repository.commit_message).to include("Signed-off-by: Reviewer <reviewer@example.com>")
+      expect(tap.git_repository.commit_message).to include("Closes #9.")
+    end
+  end
+
   describe "#get_package" do
     it "returns a formula" do
       expect(pr_pull.get_package(tap, "foo", formula_file, formula)).to be_a(Formula)
