@@ -1389,13 +1389,16 @@ module Homebrew
     sig { params(patches: T::Array[T.any(EmbeddedPatch, ExternalPatch)]).returns(T::Boolean) }
     def patches_need_upstream?(patches)
       return false if patches.empty?
-      # Kandelo: upstream projects don't build on Kandelo yet, so a new formula
-      # may carry patches, each declared `type :unofficial`: a patch upstream
-      # didn't write. Any other patch still needs upstream first.
+      # Kandelo: every formula in Kandelo's homebrew/core is new, including
+      # those whose homebrew-core counterpart carries the project's own
+      # `:cherry_pick` or `:backport` patches, and upstream projects don't
+      # build on Kandelo yet, so a new formula may carry `:unofficial` ones.
+      # A new formula may carry patches, each declared with one of the types
+      # Homebrew defines. An untyped patch still needs upstream first.
       return true if HOMEBREW_SYSTEM != "Kandelo"
 
       patches.any? do |patch|
-        !(patch.is_a?(ExternalPatch) || patch.is_a?(LocalPatch)) || patch.type != :unofficial
+        !(patch.is_a?(ExternalPatch) || patch.is_a?(LocalPatch)) || Patch::TYPES.keys.exclude?(patch.type)
       end
     end
 
