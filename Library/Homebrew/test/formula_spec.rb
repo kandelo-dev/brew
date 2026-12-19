@@ -4429,6 +4429,46 @@ RSpec.describe Formula do
     end
   end
 
+  # Kandelo: Kandelo takes formulae's Linux branches (see OnSystem). These go
+  # through the formula DSL, so they fail if upstream decides these blocks
+  # some other way.
+  describe "Linux branches on Kandelo" do
+    before { stub_const("HOMEBREW_SYSTEM", "Kandelo") }
+
+    let(:f) do
+      formula "linux-branches" do
+        T.bind(self, T.class_of(Formula))
+        url "foo-1.0"
+        on_linux do
+          depends_on "zlib-ng-compat"
+        end
+        on_system :linux, macos: :monterey_or_older do
+          depends_on "libidn2"
+        end
+      end
+    end
+
+    let(:testball) do
+      Class.new(Testball) do
+        attr_reader :test
+
+        def install
+          T.bind(self, Formula)
+          on_linux { @test = :linux }
+        end
+      end.new
+    end
+
+    it "declares `on_linux` and `on_system :linux` dependencies" do
+      expect(f.deps.map(&:name)).to include("zlib-ng-compat", "libidn2")
+    end
+
+    it "runs `on_linux` code in a formula method" do
+      testball.install
+      expect(testball.test).to eq(:linux)
+    end
+  end
+
   describe "on_{os_version} blocks" do
     let(:f) do
       Class.new(Testball) do
