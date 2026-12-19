@@ -66,6 +66,14 @@ module SharedEnvExtension
 
     self["RUSTC_WRAPPER"] = "#{HOMEBREW_SHIMS_PATH}/shared/rustc_wrapper"
     self["HOMEBREW_RUSTFLAGS"] = Hardware.rustflags_target_cpu(effective_arch)
+
+    # Kandelo: give configure the build system type, so it doesn't run the
+    # config.guess and config.sub a project ships, which don't recognise
+    # Kandelo. The type names Kandelo's kernel and C library, as
+    # `linux-musl` does on Linux, so gnulib and others know the libc is musl.
+    # KANDELO-REVISIT: drop this once GNU config recognises Kandelo and
+    # projects ship those copies.
+    self["ac_cv_build"] = "#{Hardware::CPU.arch}-unknown-kandelo-musl" if HOMEBREW_SYSTEM == "Kandelo"
   end
 
   sig { returns(T::Boolean) }
