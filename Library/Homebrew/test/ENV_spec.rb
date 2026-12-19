@@ -27,6 +27,23 @@ RSpec.describe "ENV" do
   end
 
   shared_examples EnvActivation do
+    describe "#setup_build_environment" do
+      let(:foo) { formula(url: "foo-1.0") }
+
+      it "gives configure the build system type on Kandelo" do
+        stub_const("HOMEBREW_SYSTEM", "Kandelo")
+        allow(Hardware::CPU).to receive(:arch).and_return(:wasm32)
+        subject.setup_build_environment(formula: foo)
+        expect(subject["ac_cv_build"]).to eq("wasm32-unknown-kandelo-musl")
+      end
+
+      it "leaves the build system type to configure on other systems" do
+        stub_const("HOMEBREW_SYSTEM", "Plan9")
+        subject.setup_build_environment(formula: foo)
+        expect(subject["ac_cv_build"]).to be_nil
+      end
+    end
+
     include Context
 
     it "keeps compiler choices separate for copied environments" do
