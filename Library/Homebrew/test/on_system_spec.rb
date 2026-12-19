@@ -34,6 +34,20 @@ RSpec.describe OnSystem do
       end
     end
 
+    describe "on Kandelo" do
+      before { stub_const("HOMEBREW_SYSTEM", "Kandelo") }
+
+      it "returns true for `:linux`" do
+        expect(described_class.os_condition_met?(:linux)).to be true
+      end
+
+      it "follows the simulated OS when simulating macOS" do
+        Homebrew::SimulateSystem.with(os: :macos) do
+          expect(described_class.os_condition_met?(:linux)).to be false
+        end
+      end
+    end
+
     it "raises an error for an unknown `os_name`" do
       expect { described_class.os_condition_met?(:unknown_os_name) }
         .to raise_error(ArgumentError, /Invalid OS condition/)
