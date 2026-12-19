@@ -23,9 +23,27 @@ module OnSystem
     arch == Homebrew::SimulateSystem.current_arch
   end
 
+  # Whether Homebrew runs on Kandelo and is not simulating another OS.
+  sig { returns(T::Boolean) }
+  def self.kandelo_running_unsimulated?
+    HOMEBREW_SYSTEM == "Kandelo" && Homebrew::SimulateSystem.os.nil?
+  end
+
   sig { params(os_name: Symbol, or_condition: T.nilable(Symbol)).returns(T::Boolean) }
   def self.os_condition_met?(os_name, or_condition = nil)
     if BASE_OS_OPTIONS.include?(os_name)
+      # Kandelo: take formulae's Linux branches (`on_linux`, `on_system
+      # :linux, macos: ...`, `on_system_conditional(linux: ...)`) on Kandelo,
+      # though Kandelo is not Linux. homebrew-core has two platforms, so a
+      # Linux branch says what a formula needs where the system is not macOS:
+      # mostly libraries macOS ships and Linux distributions may not, which
+      # Homebrew on Linux installs itself. Kandelo's system ships only its
+      # C library, so it needs them too. `OS.linux?` stays false, so Homebrew's
+      # own Linux code (ELF, glibc, patchelf) never runs on Kandelo.
+      # A Linux branch that needs the Linux kernel does not fit Kandelo; its
+      # formula says so with its own Kandelo change.
+      return true if os_name == :linux && kandelo_running_unsimulated?
+
       return Homebrew::SimulateSystem.public_send(:"simulating_or_running_on_#{os_name}?")
     end
 
