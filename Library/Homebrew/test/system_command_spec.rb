@@ -309,6 +309,19 @@ RSpec.describe SystemCommand do
       include_examples("it returns '1 2 3 4 5 6'")
     end
 
+    context "with a block" do
+      it "yields each line" do
+        lines = []
+        described_class.run(command, **options, print_stderr: false) { |type, line| lines << [type, line] }
+        expect(lines).to contain_exactly(*[1, 3, 5].map { |i| [:stdout, "#{i}\n"] },
+                                         *[2, 4, 6].map { |i| [:stderr, "#{i}\n"] })
+      end
+
+      it "keeps no output in the result" do
+        expect(described_class.run(command, **options, print_stderr: false) { nil }.merged_output).to be_empty
+      end
+    end
+
     context "with `print_stdout: :debug`" do
       before do
         options.merge!(print_stdout: :debug)
