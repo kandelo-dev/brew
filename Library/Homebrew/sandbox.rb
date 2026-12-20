@@ -693,11 +693,12 @@ class Sandbox
       must_succeed: T::Boolean, print_stdout: T.any(T::Boolean, Symbol), print_stderr: T.any(T::Boolean, Symbol),
       debug: T.nilable(T::Boolean), verbose: T.nilable(T::Boolean), secrets: T.any(String, T::Array[String]),
       chdir: T.nilable(T.any(String, Pathname)), timeout: T.nilable(T.any(Integer, Float)),
-      temporary_directory: Pathname
+      temporary_directory: Pathname, block: T.nilable(T.proc.params(type: Symbol, line: String).void)
     ).returns(SystemCommand::Result)
   }
   def capture(executable, args: [], env: {}, input: [], must_succeed: true, print_stdout: false, print_stderr: true,
-              debug: nil, verbose: nil, secrets: [], chdir: nil, timeout: nil, temporary_directory: HOMEBREW_TEMP)
+              debug: nil, verbose: nil, secrets: [], chdir: nil, timeout: nil, temporary_directory: HOMEBREW_TEMP,
+              &block)
     require "extend/ENV"
 
     Dir.mktmpdir("homebrew-sandbox", temporary_directory) do |tmpdir|
@@ -715,7 +716,7 @@ class Sandbox
       command.sandbox = self if apply_before_exec?
       File.open(__FILE__) do |inheritance|
         command.sandbox_inheritance = inheritance
-        command.run!
+        command.run!(&block)
       end
     end
   ensure
