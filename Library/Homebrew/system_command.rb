@@ -22,7 +22,8 @@ class SystemCommand
     sig { overridable.returns(T.nilable(Sandbox)) }
     def command_sandbox = nil
 
-    # Run a fallible system command.
+    # Run a fallible system command. Pass a block to receive each line of
+    # output as it is read instead of keeping it in the result.
     #
     # @api internal
     sig {
@@ -41,20 +42,21 @@ class SystemCommand
         secrets:      T.any(String, T::Array[String]),
         chdir:        T.nilable(T.any(String, Pathname)),
         timeout:      T.nilable(T.any(Integer, Float)),
+        block:        T.nilable(T.proc.params(type: Symbol, line: String).void),
       ).returns(SystemCommand::Result)
     }
     def system_command(executable, args: [], sudo: false, sudo_as_root: false, env: {}, input: [],
                        must_succeed: false, print_stdout: false, print_stderr: true, debug: nil, verbose: nil,
-                       secrets: [], chdir: nil, timeout: nil)
+                       secrets: [], chdir: nil, timeout: nil, &block)
       if (sandbox = command_sandbox)
         Kernel.raise ArgumentError, "Sandboxed commands cannot use sudo" if sudo || sudo_as_root
 
         return sandbox.capture(executable, args:, env:, input:, must_succeed:, print_stdout:, print_stderr:,
-                               debug:, verbose:, secrets:, chdir:, timeout:)
+                               debug:, verbose:, secrets:, chdir:, timeout:, &block)
       end
 
       SystemCommand.run(executable, args:, sudo:, sudo_as_root:, env:, input:, must_succeed:, print_stdout:,
-                        print_stderr:, debug:, verbose:, secrets:, chdir:, timeout:)
+                        print_stderr:, debug:, verbose:, secrets:, chdir:, timeout:, &block)
     end
 
     # Run an infallible system command.
@@ -124,16 +126,17 @@ class SystemCommand
       secrets:      T.any(String, T::Array[String]),
       chdir:        T.nilable(T.any(String, Pathname)),
       timeout:      T.nilable(T.any(Integer, Float)),
+      block:        T.nilable(T.proc.params(type: Symbol, line: String).void),
     ).returns(SystemCommand::Result)
   }
   def self.run(executable, args: [], sudo: false, sudo_as_root: false, env: {}, input: [], must_succeed: false,
                print_stdout: false, print_stderr: true, debug: nil, verbose: nil, secrets: [], chdir: nil,
-               timeout: nil)
+               timeout: nil, &block)
     # Only use sudo: nil for operations that can safely be retried.
     if sudo.nil?
       result = new(executable, args:, sudo: false, sudo_as_root: false, env:, input:, must_succeed: false,
                    print_stdout:, print_stderr: Homebrew::EnvConfig.no_sudo? ? print_stderr : false,
-                   debug:, verbose:, secrets:, chdir:, timeout:).run!
+                   debug:, verbose:, secrets:, chdir:, timeout:).run!(&block)
       if result.success? || !sudo_available?
         result.assert_success! if must_succeed
         return result
@@ -142,7 +145,7 @@ class SystemCommand
     end
 
     new(executable, args:, sudo:, sudo_as_root:, env:, input:, must_succeed:, print_stdout:, print_stderr:, debug:,
-        verbose:, secrets:, chdir:, timeout:).run!
+        verbose:, secrets:, chdir:, timeout:).run!(&block)
   end
 
   # Check access once, when a command first needs sudo.
@@ -270,8 +273,8 @@ class SystemCommand
     $CHILD_STATUS.success? || false
   end
 
-  sig { returns(SystemCommand::Result) }
-  def run!
+  sig { params(block: T.nilable(T.proc.params(type: Symbol, line: String).void)).returns(SystemCommand::Result) }
+  def run!(&block)
     $stderr.puts Formatter.redact_secrets(command.shelljoin.gsub('\=', "="), @secrets) if verbose? && debug?
 
     output = T.let([], T::Array[[Symbol, String]])
@@ -285,7 +288,6 @@ class SystemCommand
         when :debug
           $stderr << Formatter.redact_secrets(line, @secrets) if debug?
         end
-        output << [:stdout, line]
       when :stderr
         case @print_stderr
         when true
@@ -293,7 +295,11 @@ class SystemCommand
         when :debug
           $stderr << Formatter.redact_secrets(line, @secrets) if debug?
         end
-        output << [:stderr, line]
+      end
+      if block
+        yield(type, line)
+      else
+        output << [type, line]
       end
     end
 

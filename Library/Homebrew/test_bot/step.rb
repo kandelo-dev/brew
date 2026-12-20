@@ -2,6 +2,7 @@
 # frozen_string_literal: true
 
 require "system_command"
+require "tempfile"
 require "utils/github/actions"
 
 module Homebrew
@@ -29,9 +30,6 @@ module Homebrew
 
       sig { returns(Symbol) }
       attr_reader :status
-
-      sig { returns(T.nilable(String)) }
-      attr_reader :output
 
       sig { returns(T.nilable(Time)) }
       attr_reader :start_time, :end_time
@@ -62,7 +60,8 @@ module Homebrew
         command_name = command[1]&.delete("-")
         @name = T.let(command_name, T.nilable(String))
         @status = T.let(:running, Symbol)
-        @output = T.let(nil, T.nilable(String))
+        # Keep output in a file rather than memory: builds can print a lot.
+        @output_file = T.let(nil, T.nilable(Tempfile))
       end
 
       sig { returns(String) }
@@ -142,9 +141,15 @@ module Homebrew
         puts "::endgroup::" if GitHub::Actions.env_set?
       end
 
+      sig { returns(T.nilable(String)) }
+      def output
+        path = @output_file&.path
+        File.read(path, encoding: Encoding::UTF_8).scrub if path
+      end
+
       sig { returns(T::Boolean) }
       def output?
-        @output.present?
+        output.present?
       end
 
       # The execution time of the task.
@@ -161,10 +166,11 @@ module Homebrew
 
       sig { void }
       def puts_full_output
-        return if @output.blank? || @verbose
+        path = @output_file&.path
+        return if path.nil? || @verbose
 
         puts_in_github_actions_group("Full #{command_short} output") do
-          puts @output
+          File.foreach(path, encoding: Encoding::UTF_8) { |line| puts line.scrub }
         end
       end
 
@@ -184,31 +190,42 @@ module Homebrew
         [glob_result, nil]
       end
 
-      sig { params(output: String, max_kb: Integer, context_lines: Integer).returns(String) }
-      def truncate_output(output, max_kb:, context_lines:)
-        output_lines = output.lines
-        first_error_index = output_lines.find_index do |line|
-          !line.strip.match?(/^::error( .*)?::/) &&
-            (line.match?(/\berror:\s+/i) || line.match?(/\bcmake error\b/i))
-        end
+      sig { params(max_kb: Integer, context_lines: Integer).returns(String) }
+      def truncate_output(max_kb:, context_lines:)
+        path = @output_file&.path
+        return "" if path.nil?
 
-        if first_error_index.blank?
-          output = []
+        # Read line by line, keeping only the lines that could be returned.
+        recent_lines = T.let([], T::Array[String])
+        recent_length = 0
+        File.open(path, encoding: Encoding::UTF_8) do |file|
+          file.each_line do |line|
+            line = line.scrub
+            if !line.strip.match?(/^::error( .*)?::/) &&
+               (line.match?(/\berror:\s+/i) || line.match?(/\bcmake error\b/i))
+              # Let GitHub Actions truncate us to 4KB if needed.
+              return [*recent_lines.last(context_lines), line, file.read.to_s.scrub].join
+            end
 
-          # Collect up to max_kb worth of the last lines of output.
-          output_lines.reverse_each do |line|
-            # Check output.present? so that we at least have _some_ output.
-            break if line.length + output.join.length > max_kb && output.present?
-
-            output.unshift line
+            recent_lines << line
+            recent_length += line.length
+            while recent_lines.length > context_lines && recent_length > max_kb
+              recent_length -= recent_lines.shift.to_s.length
+            end
           end
-
-          output.join
-        else
-          start = [first_error_index - context_lines, 0].max
-          # Let GitHub Actions truncate us to 4KB if needed.
-          output_lines.drop(start).join
         end
+
+        output = []
+
+        # Collect up to max_kb worth of the last lines of output.
+        recent_lines.reverse_each do |line|
+          # Check output.present? so that we at least have _some_ output.
+          break if line.length + output.join.length > max_kb && output.present?
+
+          output.unshift line
+        end
+
+        output.join
       end
 
       sig { params(dry_run: T::Boolean, fail_fast: T::Boolean, block: T.nilable(T.proc.void)).void }
@@ -225,24 +242,26 @@ module Homebrew
 
         raise "git should always be called with -C!" if command[0] == "git" && %w[-C clone].exclude?(command[1])
 
+        output_file = Tempfile.new("homebrew-test-bot-step")
         if block
           begin
             yield
             success = true
-            output = ""
           rescue SystemExit, StandardError => e
             success = e.is_a?(SystemExit) && e.success?
-            output = e.to_s.dup
-            puts output if @verbose
+            output_file.write(e.to_s)
+            puts e if @verbose
           end
         else
           result = system_command command.fetch(0), args:         command.drop(1),
                                                     print_stdout: @verbose,
                                                     print_stderr: @verbose,
-                                                    env:          @env
+                                                    env:          @env do |_type, line|
+            output_file.write(line)
+          end
           success = result.success?
-          output = result.merged_output
         end
+        output_file.close
 
         @end_time = T.let(Time.now, T.nilable(Time))
 
@@ -256,20 +275,14 @@ module Homebrew
 
         puts_result
 
-        # ActiveSupport can barf on some Unicode so don't use .present?
-        if output.empty?
+        if File.empty?(output_file.to_path)
+          output_file.unlink
           puts if @verbose
           exit 1 if fail_fast && failed?
           return
         end
 
-        output.force_encoding(Encoding::UTF_8)
-        @output = if output.valid_encoding?
-          output
-        else
-          output.encode!(Encoding::UTF_16, invalid: :replace)
-          output.encode!(Encoding::UTF_8)
-        end
+        @output_file = output_file
 
         return if passed?
 
@@ -288,7 +301,7 @@ module Homebrew
           next if path.blank?
 
           # GitHub Actions has a 4KB maximum for annotations.
-          annotation_output = truncate_output(@output, max_kb: 4, context_lines: 5)
+          annotation_output = truncate_output(max_kb: 4, context_lines: 5)
 
           annotation_title = "`#{command_trimmed}` failed on #{Homebrew::TestBot.runner_os_title_with_arch}!"
           file = path.delete_prefix("#{@repository}/")
