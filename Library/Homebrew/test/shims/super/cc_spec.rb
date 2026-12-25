@@ -155,6 +155,14 @@ RSpec.describe CcShim::Cmd do
     expect(command.args).not_to include("-Wl,-z,now")
   end
 
+  it "records run paths on Kandelo without Linux's other link flags" do
+    setup_env(real_prefix)
+    command = described_class.new("clang", ["program.o"])
+    allow(command).to receive_messages(mac?: false, linux?: false, kandelo?: true)
+
+    expect(command.args.grep(/\A-B|rpath|dynamic-linker/)).to eq(["-Wl,-rpath=#{real_prefix}/lib"])
+  end
+
   it "keeps explicit lazy binding after the Linux shared-link default" do
     args = linux_link_args("gcc", "-shared", "-Wl,-z,lazy", "library.o")
     expect(args.grep(/\A-Wl,-z,(?:now|lazy)\z/)).to eq(["-Wl,-z,now", "-Wl,-z,lazy"])

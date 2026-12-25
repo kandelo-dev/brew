@@ -29,6 +29,10 @@ def linux?
   RUBY_PLATFORM[/linux/]
 end
 
+def kandelo?
+  RUBY_PLATFORM[/kandelo/]
+end
+
 class Cmd
   CXX_REGEX = /(?:c|g|clang)\+\+/.freeze
 
@@ -406,6 +410,8 @@ class Cmd
       ldflags_mac(args)
     elsif linux?
       ldflags_linux(args)
+    elsif kandelo?
+      args + rpath_flags((mode == :ld) ? "-rpath=" : "-Wl,-rpath=", rpath_paths)
     else
       args
     end
