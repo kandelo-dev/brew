@@ -6,3 +6,4 @@ if OS.mac?
 elsif OS.linux?
   require "extend/os/linux/formula_cellar_checks"
 end
+require "extend/os/kandelo/formula_cellar_checks" if RbConfig::CONFIG["host_os"].include?("kandelo")
