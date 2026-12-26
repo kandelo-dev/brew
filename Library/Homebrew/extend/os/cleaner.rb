@@ -6,3 +6,4 @@ if OS.mac?
 elsif OS.linux?
   require "extend/os/linux/cleaner"
 end
+require "extend/os/kandelo/cleaner" if RbConfig::CONFIG["host_os"].include?("kandelo")
