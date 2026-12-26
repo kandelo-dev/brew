@@ -6,3 +6,4 @@ if OS.mac?
 elsif OS.linux?
   require "extend/os/linux/extend/pathname"
 end
+require "extend/os/kandelo/extend/pathname" if RbConfig::CONFIG["host_os"].include?("kandelo")
