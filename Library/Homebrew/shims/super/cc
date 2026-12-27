@@ -612,6 +612,10 @@ if __FILE__ == $PROGRAM_NAME
     paths = remove_superbin_from_path(paths)
     paths.unshift "#{ENV["HOMEBREW_PREFIX"]}/bin"
     ENV["PATH"] = paths.join(":")
+    # Kandelo's own clang takes the place of Apple's: xcrun runs that one even
+    # if llvm is a dependency, whose clang can't link programs for Kandelo.
+    system_tool = "/usr/bin/#{tool}"
+    tool = system_tool if kandelo? && File.executable?(system_tool)
     exec tool, *args
   end
 end
