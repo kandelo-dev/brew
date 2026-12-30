@@ -12,4 +12,9 @@ RSpec.describe OS::Kandelo::Superenv do
     env.setup_build_environment(formula: formula("testball", url: "testball-1.0"))
     expect(env["HOMEBREW_RPATH_PATHS"]).to match(%r{\A[^:]+/testball/1\.0/lib:[^:]+/opt/dependency/lib:[^:]+/lib\z})
   end
+
+  it "finds the pkg-config files of the C library's libraries" do
+    env = T.let({}, T.untyped).extend(EnvActivation).extend(Superenv)
+    expect(env.homebrew_extra_pkg_config_paths).to eq([Pathname("/usr/lib/pkgconfig")])
+  end
 end
