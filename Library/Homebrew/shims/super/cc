@@ -317,6 +317,10 @@ class Cmd
       false
     elsif mac?
       true
+    elsif kandelo?
+      # Kandelo's C library brings libdrm, whose headers are in directories of their own.
+      # /usr/include itself must stay behind the C++ library's headers.
+      path.start_with?("/usr/include/")
     else
       false
     end
