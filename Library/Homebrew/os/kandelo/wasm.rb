@@ -174,12 +174,17 @@ module WasmShim
       break if header.bytesize < PROGRAM_SEGMENT_HEADER_BYTESIZE
 
       size, library_count, _, rpath = header.unpack("x4V4").map { |word| Integer(word) }
-      segment = data.byteslice(offset, size.to_i).to_s
-      names = segment.byteslice(PROGRAM_SEGMENT_HEADER_BYTESIZE, 4 * library_count.to_i).to_s.unpack("V*")
-      if segment.bytesize == size && names.length == library_count
-        text = ->(at) { segment.byteslice(at..).to_s[/\A[^\0]*/n].to_s.force_encoding(Encoding::UTF_8) }
-        rpaths = text.call(rpath).split(":") if rpath.to_i.positive?
-        return Metadata.new(library: false, needed: names.map(&text), rpaths: rpaths.to_a)
+      names_end = PROGRAM_SEGMENT_HEADER_BYTESIZE + (4 * library_count.to_i)
+      # The magic number can also be part of a program's own data, such as that
+      # of a program that reads these segments. What follows it is then not a header.
+      if size.to_i.between?(names_end, data.bytesize - offset)
+        segment = data.byteslice(offset, size.to_i).to_s
+        names = segment.byteslice(PROGRAM_SEGMENT_HEADER_BYTESIZE...names_end).to_s.unpack("V*")
+        if [*names, rpath].all? { |at| at.to_i < segment.bytesize }
+          text = ->(at) { segment.byteslice(at..).to_s[/\A[^\0]*/n].to_s.force_encoding(Encoding::UTF_8) }
+          rpaths = text.call(rpath).split(":") if rpath.to_i.positive?
+          return Metadata.new(library: false, needed: names.map(&text), rpaths: rpaths.to_a)
+        end
       end
       start = offset + 1
     end
