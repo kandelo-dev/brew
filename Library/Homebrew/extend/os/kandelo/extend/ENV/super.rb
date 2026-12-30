@@ -26,6 +26,13 @@ module OS
         self["HOMEBREW_RPATH_PATHS"] = determine_rpath_paths(formula).to_s
       end
 
+      # The files of the libraries that Kandelo's C library brings, libdrm and
+      # gbm, as macOS has those of its own.
+      sig { returns(T::Array[::Pathname]) }
+      def homebrew_extra_pkg_config_paths
+        [::Pathname.new("/usr/lib/pkgconfig")]
+      end
+
       # Where a program finds its shared libraries, as on Linux, so that it
       # also finds those of keg-only dependencies.
       sig { params(formula: T.nilable(Formula)).returns(PATH) }
