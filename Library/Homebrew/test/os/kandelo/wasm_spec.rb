@@ -37,7 +37,7 @@ RSpec.describe WasmShim do
     body = texts.map { |text| "#{text}\0" }.join
     size = 24 + (4 * needed.length) + body.bytesize
     segment = ["KDL1", size, needed.length, 0, offsets.last, 0, *offsets.first(needed.length)].pack("a4V*") + body
-    write(name, section(1, "\0" * 200), section(11, "xKDL1 is not a segment here#{segment}"))
+    write(name, section(1, "\0" * 200), section(11, "xKDL1\xFF\xFF\xFF\xFF is not a segment here".b + segment.b))
   end
 
   it "tells libraries, programs and other files apart" do
