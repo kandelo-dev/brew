@@ -42,9 +42,9 @@ RSpec.describe Utils::Bottles::Tag do
   end
 
   it "can parse Kandelo symbols", :aggregate_failures do
-    symbol = :wasm32_kandelo
+    symbol = :wasm32_kandelo56
     tag = described_class.from_symbol(symbol)
-    expect(tag.system).to eq(:kandelo)
+    expect(tag.system).to eq(:kandelo56)
     expect(tag.arch).to eq(:wasm32)
     expect(tag.macos?).to be false
     expect(tag.linux?).to be false
