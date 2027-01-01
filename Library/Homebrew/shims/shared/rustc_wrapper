@@ -11,4 +11,13 @@ shift
 
 # Append HOMEBREW_RUSTFLAGS to the arguments if set.
 read -ra RUSTFLAGS <<<"${HOMEBREW_RUSTFLAGS:-}"
+
+# Kandelo: have the host run its native build of the same compiler. This runs
+# Kandelo's own when the host has none or refuses.
+KANDELO_WRAPPER="/usr/bin/kandelo-rustc-wrapper"
+if [[ -x "${KANDELO_WRAPPER}" ]]
+then
+  exec "${KANDELO_WRAPPER}" "${RUSTC}" "$@" "${RUSTFLAGS[@]}"
+fi
+
 exec "${RUSTC}" "$@" "${RUSTFLAGS[@]}"

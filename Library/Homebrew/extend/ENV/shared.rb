@@ -74,6 +74,11 @@ module SharedEnvExtension
     # KANDELO-REVISIT: drop this once GNU config recognises Kandelo and
     # projects ship those copies.
     self["ac_cv_build"] = "#{Hardware::CPU.arch}-unknown-kandelo-musl" if HOMEBREW_SYSTEM == "Kandelo"
+
+    # Kandelo: have the host run its native build of Go's compiler, assembler
+    # and linker. This runs Kandelo's own when the host has none or refuses.
+    go_tool = "/usr/bin/kandelo-go-tool"
+    self["GOFLAGS"] = "-toolexec=#{go_tool}" if File.executable?(go_tool)
   end
 
   sig { returns(T::Boolean) }
