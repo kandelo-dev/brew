@@ -107,6 +107,17 @@ RSpec.describe UnpackStrategy::Tar do
       ])
     end
 
+    it "decompresses an lzip archive with lzip before extracting it" do
+      allow(DependencyCollector).to receive(:tar_needs_lzip_dependency?).and_return(true)
+
+      described_class.new(TEST_FIXTURE_DIR/"test.lz").extract(to: unpack_dir)
+
+      expect(commands).to eq([
+        ["lzip", "-d", "-q", "test.lz"],
+        ["tar", "--extract", "--no-same-owner", "--file", "test.lz", "--directory", unpack_dir.basename.to_s],
+      ])
+    end
+
     it "decompresses a zstd archive with unzstd before extracting it" do
       described_class.new(TEST_FIXTURE_DIR/"cask/container.tar.zst").extract(to: unpack_dir)
 

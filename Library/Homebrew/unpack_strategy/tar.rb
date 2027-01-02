@@ -58,11 +58,13 @@ module UnpackStrategy
       [Xz, Bzip2, Lzip, Lzma, Zstd].find { |strategy| strategy.can_extract?(path) }
     end
 
-    sig { returns(T.nilable(T.any(Bzip2, Xz, Zstd))) }
+    sig { returns(T.nilable(T.any(Bzip2, Lzip, Xz, Zstd))) }
     def decompressor
       strategy = compression_strategy
       return Zstd.new(path) if strategy == Zstd
       return Xz.new(path) if strategy == Xz && DependencyCollector.tar_needs_xz_dependency?
+      # [UPSTREAM-WORKAROUND: BREW-TAR-LZ-LZIP-NOT-FOUND] tar runs lzip, which isn't on a build's PATH.
+      return Lzip.new(path) if strategy == Lzip && DependencyCollector.tar_needs_lzip_dependency?
 
       Bzip2.new(path) if strategy == Bzip2 && DependencyCollector.tar_needs_bzip2_dependency?
     end
