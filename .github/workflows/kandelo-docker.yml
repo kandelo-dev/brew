@@ -50,7 +50,7 @@ defaults:
 env:
   KANDELO_REPOSITORY: Automattic/kandelo
   GUEST_REPOSITORY: kandelo-dev/homebrew-core
-  KANDELO_REVISION: baea608998f820db805603f879599699ca481e4b
+  KANDELO_REVISION: c01d86158c2ef1dcda4433c35a7028aeb48abfb5
   BASE_IMAGE: ghcr.io/kandelo-dev/brew/kandelo-ci-base
 
 jobs:
