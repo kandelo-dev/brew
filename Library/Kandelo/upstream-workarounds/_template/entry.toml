@@ -1,0 +1,28 @@
+# Copy this directory to ../<ID>/ and fill it in. See ../README.md.
+
+# The directory's name.
+id = "BREW-SHORT-DESCRIPTION"
+# suspected | confirmed | reported | fixed-upstream | retired
+status = "suspected"
+# One line.
+summary = "What Homebrew does wrong, in one line"
+# A person files the reports.
+reports = "human-only"
+
+# One record for each version checked. released is false for a build between
+# releases.
+# [[observed]]
+# version = "7.0.26"
+# os = "linux"
+# reproduced = true
+# date = 2027-01-02
+# released = true
+
+# Filled in once a person has filed it.
+# [[upstream]]
+# url = "https://github.com/Homebrew/brew/issues/..."
+# filed = 2027-01-02
+# filed_by = "name"
+
+# For a retired entry.
+# retired_reason = "Fixed in Homebrew ..."
