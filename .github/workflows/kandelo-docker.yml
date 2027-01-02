@@ -21,8 +21,10 @@ name: Kandelo Docker
 # "Inherit access from source repository" on.
 #
 # The base image's guest half (the Kandelo root filesystem, kernel and guest
-# program list) is downloaded from this repository's prerelease
-# `kandelo-ci-guest-<revision>`. Kandelo builds every guest package from
+# program list) is downloaded from kandelo-dev/homebrew-core's prerelease
+# `kandelo-ci-guest-<revision>`. Homebrew reads its version from this
+# repository's tags, so a prerelease here would give `brew` and its bottles
+# a wrong version. Kandelo builds every guest package from
 # source, which takes longer than a GitHub runner allows, so a maintainer
 # builds the guest with build-ci-base-image.sh and uploads its guest
 # directory. The guest is WebAssembly, so one guest serves every platform.
@@ -47,7 +49,8 @@ defaults:
 
 env:
   KANDELO_REPOSITORY: Automattic/kandelo
-  KANDELO_REVISION: 3b9dc674ddc3aab77862731fa53ad5b94097b7c5
+  GUEST_REPOSITORY: kandelo-dev/homebrew-core
+  KANDELO_REVISION: baea608998f820db805603f879599699ca481e4b
   BASE_IMAGE: ghcr.io/kandelo-dev/brew/kandelo-ci-base
 
 jobs:
@@ -100,7 +103,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release download "kandelo-ci-guest-${KANDELO_REVISION}" \
-            --repo "${GITHUB_REPOSITORY}" --dir guest
+            --repo "${GUEST_REPOSITORY}" --dir guest
           ls -l guest
 
       - name: Set up Docker Buildx
