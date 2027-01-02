@@ -1,0 +1,18 @@
+id = "BREW-TAR-LZ-LZIP-NOT-FOUND"
+status = "confirmed"
+summary = "A .tar.lz source doesn't unpack on Linux, because tar can't find Homebrew's lzip"
+reports = "human-only"
+
+[[observed]]
+version = "7.0.26"
+os = "linux"
+reproduced = true
+date = 2027-01-02
+released = true
+
+[[observed]]
+version = "7.0.26-8-g018350c"
+os = "linux"
+reproduced = true
+date = 2027-01-02
+released = false

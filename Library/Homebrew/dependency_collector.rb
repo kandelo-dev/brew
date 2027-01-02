@@ -215,6 +215,11 @@ class DependencyCollector
     !tar_has_builtin_decompressors? && !which("bzip2")
   end
 
+  sig { returns(T::Boolean) }
+  def self.tar_needs_lzip_dependency?
+    !tar_has_builtin_decompressors? && !which("lzip")
+  end
+
   private
 
   sig { void }
