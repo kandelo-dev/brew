@@ -1,0 +1,18 @@
+id = "BREW-INFO-COUNTS-LOOKUP-FAILS"
+status = "confirmed"
+summary = "brew info ends in an error when it can't download the list it needs to show install counts"
+reports = "human-only"
+
+[[observed]]
+version = "7.0.26"
+os = "linux"
+reproduced = true
+date = 2027-01-02
+released = true
+
+[[observed]]
+version = "7.0.26-8-g018350c"
+os = "linux"
+reproduced = true
+date = 2027-01-02
+released = false

@@ -106,7 +106,8 @@ module Utils
 
       output_analytics(analytics, args:)
       output_github_packages_downloads(formula, analytics, args:)
-    rescue ArgumentError
+    # [UPSTREAM-WORKAROUND: BREW-INFO-COUNTS-LOOKUP-FAILS] A failed download raises ErrorDuringExecution.
+    rescue ArgumentError, ErrorDuringExecution
       # Ignore failed API requests
       nil
     end
@@ -123,7 +124,8 @@ module Utils
       return if analytics.blank?
 
       output_analytics(analytics, args:)
-    rescue ArgumentError
+    # [UPSTREAM-WORKAROUND: BREW-INFO-COUNTS-LOOKUP-FAILS] A failed download raises ErrorDuringExecution.
+    rescue ArgumentError, ErrorDuringExecution
       # Ignore failed API requests
       nil
     end
